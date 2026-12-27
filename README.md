@@ -6,7 +6,7 @@
   <img alt="92 testes locais aprovados na versão 5.0" src="https://img.shields.io/badge/testes_locais_v5.0-92%2F92-16836d">
   <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licença-MIT-16836d"></a>
 </p>
-<p align="center"><a href="https://github.com/watson9898/NovaForge/releases/download/v5.0.0/NovaForge-5.0.0.zip"><strong>Baixar para Windows</strong></a> · <a href="#instalação">Instalação</a> · <a href="#novaforge-e-ollama">Comparação com Ollama</a> · <a href="#sobre-o-autor">Autor</a></p>
+<p align="center"><a href="https://github.com/watson9898/NovaForge/releases/download/v5.0.0/NovaForge-5.0.0.zip"><strong>Baixar para Windows</strong></a> · <a href="#instalação">Instalação</a> · <a href="#novaforge-e-ollama">Comparação com Ollama</a> · <a href="#criador">Criador</a></p>
 
 Um motor gira a **1.770 rpm**. Qual é a frequência de rotação? O NovaForge converte a medida para **29,5 Hz**, mostra a unidade e registra a operação. Se a próxima tarefa for desenhar um flange, você pode definir as medidas em JSON, gerar o STL e conferir a malha no mesmo terminal.
 
@@ -14,7 +14,7 @@ Um motor gira a **1.770 rpm**. Qual é a frequência de rotação? O NovaForge c
 
 ## Por que o NovaForge foi criado
 
-Watson Lopes criou o NovaForge para aproximar a conversa em português da bancada de engenharia. O projeto segue quatro princípios.
+O NovaForge permite realizar tarefas de engenharia com instruções em português. O projeto segue quatro princípios.
 
 - **Cálculos reproduzíveis.** Quando há uma operação conhecida, o programa pode usar uma fórmula ou um conversor de unidades. O resultado fica disponível para conferência.
 - **Limites explícitos.** O verificador procura números incompatíveis com os resultados das ferramentas. Se faltar uma medida, o sistema pode pedir o dado ou sinalizar revisão.
@@ -179,14 +179,9 @@ Para repetir a avaliação independente, execute `python evals/independent_eval.
 - **Perguntas compostas complexas:** o roteamento exato em `compound` ficou em ~66,7 % no conjunto cego com `qwen2.5:3b` (parcial 80,0 %); consultas muito longas com múltiplas subtarefas podem se beneficiar de dividir a pergunta ou de fine-tuning LoRA futuro (Fase F5).
 - **Prosa conceitual sem ferramenta:** respostas puramente textuais sem cálculo ou fonte recuperada são marcadas como `unverified_prose` e não têm garantia determinística.
 
-## Sobre o autor
+## Criador
 
-Criado por **[Watson Lopes](https://github.com/watson9898)**, autor do [TokenPulse](https://github.com/watson9898/TokenPulse).
-
-- **Ciências Contábeis** com foco em FinOps, controle de custos e eficiência.
-- **Engenharia Elétrica, 10º período**, com atuação em automação, sistemas, CAD, impressão 3D e desenvolvimento de software.
-
-Conheça [outros projetos do autor](https://github.com/watson9898?tab=repositories) ou consulte os [dados públicos para contato e consultorias](https://github.com/watson9898/NovaForge/blob/main/AUTOR.md).
+Criado por **[Watson Lopes](https://github.com/watson9898/NovaForge/blob/main/AUTOR.md)**.
 
 ## Contribua
 
