@@ -1,0 +1,50 @@
+# NovaForge v5.0 — Registro de Medições (`RESULTS.md`)
+
+## Fase F0 — Congelar, limpar e focar (2026-12-26)
+
+- **Snapshot pré-v5:** `883bc7c` (`snapshot pre-v5`)
+- **Branch da fase:** `v5/f0-limpeza`
+
+| Métrica | Antes (pré-v5 `883bc7c`) | Depois (F0 `v5/f0-limpeza`) | Variação / Meta |
+|---|---:|---:|---|
+| Arquivos Python em `nova_forge/` | 40 | 30 | −10 arquivos |
+| Linhas de código do núcleo (`nova_forge/`) | 15.828 | 11.746 | **−4.082 linhas (−25,79 %)** (meta: −25 %) |
+| Skills no núcleo (`skills/*.md`) | 18 | 11 | 7 movidas para `plugins/skills/` |
+| Dependências obrigatórias (`pyproject.toml`) | 4 (`starlette` incluso) | 3 (sem `starlette`) | `starlette` movido para `[web]` |
+| `import nova_forge` importa `plugins/` | n/a | `[]` (0 módulos) | Isolado |
+| `pip install -e .` em venv limpo instala `starlette` | Sim | Não (`starlette=None`) | Isolado |
+| Testes unitários (`unittest discover -s tests`) | 77/77 | 77/77 | 100 % verdes |
+| Golden set (`evals/run_eval.py`) | 92/92 (`failed=0`, `false_approvals=0`) | 92/92 (`failed=0`, `false_approvals=0`) | p50: `0,125 ms → 0,106 ms` · p95: `104,31 ms → 87,13 ms` |
+| `human_ood` (dev / test) | não criado (escopo F1) | pendente F1 | — |
+
+## Fase F1 — Baseline Humano OOD (2026-12-26 23:51 · commit `1169ba0`)
+
+| Conjunto | Itens | Routing Exato | Routing Parcial | Acerto Numérico | Abstenção Correta | Falsas Aprovações (Adv.) | p50 / p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `human_ood_dev.jsonl` | 100 | **34.44%** | 36.67% | **13.24%** (68) | **40.0%** (10) | **3** / 10 | 0.84 / 2.366 |
+| `human_ood_test.jsonl` | 100 | **34.44%** | 36.67% | **17.65%** (68) | **30.0%** (10) | **4** / 10 | 0.854 / 1.382 |
+
+## Fase F2 — Roteador LLM em Cascata (2026-12-27 00:53 · commit `a4d5b7d`)
+
+| Conjunto | Itens | Routing Exato | Routing Parcial | Acerto Numérico | Abstenção Correta | Falsas Aprovações (Adv.) | p50 / p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `human_ood_dev.jsonl` | 100 | **84.44%** | 86.67% | **83.82%** (68) | **70.0%** (10) | **3** / 10 | 657.341 / 2517.839 |
+| `human_ood_test.jsonl` | 100 | **83.33%** | 85.56% | **79.41%** (68) | **80.0%** (10) | **4** / 10 | 797.071 / 2342.824 |
+
+## Fase F3 — Verificador por Afirmação (adversariais) (2026-12-27 00:55 · commit `a1af252`)
+
+| Conjunto | Itens | Routing Exato | Routing Parcial | Acerto Numérico | Abstenção Correta | Falsas Aprovações (Adv.) | p50 / p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `human_ood_dev.jsonl` | 100 | **70.0%** | 71.11% | **60.29%** (68) | **40.0%** (10) | **0** / 10 | 2.026 / 4.168 |
+| `human_ood_test.jsonl` | 100 | **57.78%** | 60.0% | **48.53%** (68) | **30.0%** (10) | **0** / 10 | 2.081 / 3.134 |
+
+
+## Fase F4 — Velocidade (2026-12-27 · `qwen2.5:3b` na NVIDIA GeForce GTX 1650 4 GB VRAM)
+
+| Métrica | Antes (pré-v5 Qwen3 4B / frio) | Depois (F4 `qwen2.5:3b` quente, `-ngl 99`, KV `q8_0`) | Meta v5.0 | Status |
+|---|---:|---:|---:|---|
+| Latência Fast-path (cálculo puro sem LLM) p50 / p95 | — | **0,37 ms** / **4,47 ms** | < 200 ms | **Atingida** |
+| TTFT com LLM (modelo quente) p50 / p95 | 15–150 s | **144,1 ms** / **339,9 ms** | < 1.500 ms | **Atingida** |
+| Resposta completa típica (≤ 160 tokens) p50 / p95 | 15–40 s | **452,2 ms** / **902,9 ms** | < 6.000 ms | **Atingida** |
+| Throughput médio (GPU) | — | **61,2 tok/s** | — | Medido |
+| VRAM utilizada / total | — | **2.012 MB / 4.096 MB** | ≤ 3.700 MB | **Atingida** |

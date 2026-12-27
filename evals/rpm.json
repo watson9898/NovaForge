@@ -1,0 +1,102 @@
+[
+  {
+    "rpm": 1770,
+    "hz": 29.5,
+    "nova": 29.5,
+    "nova_ms": 0.4197,
+    "nova_ok": true,
+    "ollama": "55.5",
+    "ollama_ms": 195.4209,
+    "ollama_ok": false
+  },
+  {
+    "rpm": 1800,
+    "hz": 30.0,
+    "nova": 30.0,
+    "nova_ms": 0.4163,
+    "nova_ok": true,
+    "ollama": "50.0",
+    "ollama_ms": 186.1206,
+    "ollama_ok": false
+  },
+  {
+    "rpm": 750,
+    "hz": 12.5,
+    "nova": 12.5,
+    "nova_ms": 0.3961,
+    "nova_ok": true,
+    "ollama": "63.679",
+    "ollama_ms": 217.8766,
+    "ollama_ok": false
+  },
+  {
+    "rpm": 3000,
+    "hz": 50.0,
+    "nova": 50.0,
+    "nova_ms": 0.3724,
+    "nova_ok": true,
+    "ollama": "50.0",
+    "ollama_ms": 186.4505,
+    "ollama_ok": true
+  },
+  {
+    "rpm": 1230,
+    "hz": 20.5,
+    "nova": 20.5,
+    "nova_ms": 0.5267,
+    "nova_ok": true,
+    "ollama": "20.5",
+    "ollama_ms": 186.6842,
+    "ollama_ok": true
+  },
+  {
+    "rpm": 1470,
+    "hz": 24.5,
+    "nova": 24.5,
+    "nova_ms": 0.5565,
+    "nova_ok": true,
+    "ollama": "2.425",
+    "ollama_ms": 201.9571,
+    "ollama_ok": false
+  },
+  {
+    "rpm": 2250,
+    "hz": 37.5,
+    "nova": 37.5,
+    "nova_ms": 0.3408,
+    "nova_ok": true,
+    "ollama": "1.125",
+    "ollama_ms": 197.0898,
+    "ollama_ok": false
+  },
+  {
+    "rpm": 3600,
+    "hz": 60.0,
+    "nova": 60.0,
+    "nova_ms": 0.3436,
+    "nova_ok": true,
+    "ollama": "0.6",
+    "ollama_ms": 167.4438,
+    "ollama_ok": false
+  },
+  {
+    "rpm": 2850,
+    "hz": 47.5,
+    "nova": 47.5,
+    "nova_ms": 0.4783,
+    "nova_ok": true,
+    "ollama": "1.025",
+    "ollama_ms": 206.2882,
+    "ollama_ok": false
+  },
+  {
+    "rpm": 435,
+    "hz": 7.25,
+    "nova": 7.25,
+    "nova_ms": 0.342,
+    "nova_ok": true,
+    "ollama": "1.22",
+    "ollama_ms": 182.0735,
+    "ollama_ok": false
+  }
+]

@@ -1,0 +1,74 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nova-forge"
+version = "5.0.0"
+description = "Engenheiro de bolso offline que confere cada cálculo: CLI, servidor MCP, motor matemático/dimensional SI e runtime GGUF local."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [
+    {name = "NovaForge Contributors"},
+]
+keywords = ["llm", "offline-ai", "mcp", "rag", "fts5", "sympy", "engineering", "verification"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+dependencies = [
+    "prompt-toolkit>=3.0",
+    "httpx>=0.27.0",
+    "psutil>=5.9.0",
+]
+
+[project.optional-dependencies]
+cad = ["trimesh>=4.5", "manifold3d>=3", "scipy>=1.12"]
+math = [
+    "numpy>=1.26.0",
+    "scipy>=1.12.0",
+    "sympy>=1.12",
+]
+units = [
+    "pint>=0.24",
+]
+pdf = [
+    "pymupdf>=1.24.0",
+]
+web = [
+    "starlette>=0.37.0",
+    "uvicorn>=0.29.0",
+]
+full = [
+    "trimesh>=4.5",
+    "manifold3d>=3",
+    "numpy>=1.26.0",
+    "scipy>=1.12.0",
+    "sympy>=1.12",
+    "pint>=0.24",
+    "pymupdf>=1.24.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+    "mypy>=1.11.0",
+]
+
+[project.scripts]
+nova-forge = "nova_forge.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["nova_forge*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

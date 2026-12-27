@@ -1,0 +1,3 @@
+O NovaForge reconhece modelos GGUF nesta pasta e no acervo local do Ollama.
+Use apenas arquivos confiáveis e confira a licença de cada modelo.
+O empacotador não inclui pesos nem manifestos da instalação.
