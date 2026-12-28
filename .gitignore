@@ -24,6 +24,10 @@ venv/
 ENV/
 env/
 
+# Lean 4 / Lake build cache
+lean/.lake/
+.lake/
+
 # NovaForge local runtime & data
 data/
 *.db

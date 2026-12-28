@@ -107,9 +107,19 @@ def is_cad(goal: str) -> bool:
         r"fatiamento 3d|malha 3d|fdm)\b", normalize(goal)))
 
 
+def is_lean(goal: str) -> bool:
+    return bool(re.search(
+        r"\b(?:lean\s*4|lean4|mathlib|verificacao formal|prova formal|demonstracao formal|"
+        r"assistente de provas|theorem\s+[a-z0-9_]+)\b",
+        normalize(goal),
+    ))
+
+
 def classify_domain(goal: str) -> str:
     """Roteamento unificado por regras exatas + Naive Bayes com abstenção."""
     low = normalize(goal)
+    if is_lean(goal):
+        return "math"
     for domain in ("math", "architecture", "web", "code"):
         if any(_contains_keyword(low, k) for k in DOMAIN_KEYWORDS[domain]):
             return domain

@@ -47,6 +47,7 @@ Capturas de uma sessão real do terminal com o nome do computador e o caminho pe
 | Tarefa | Como começar | Resultado |
 |---|---|---|
 | Engenharia e matemática | `/calcular 17*3`, `/unidades`, `/analisar` | Expressões, cálculo simbólico, conversões SI, análise dimensional, vigas, vibração, controle e incerteza conforme a operação e os dados fornecidos |
+| Verificação formal (Lean 4) | `/provar`, `/perfil formal`, `nova-forge lean` | Verificação de teoremas e invariantes de engenharia no kernel Lean 4 (sem `sorry`/`axiom`), ciclo automático de correção IA ↔ Lean e biblioteca `lean/NovaForge` |
 | Modelagem paramétrica | `/perfil cad` e `/stl` | Combinar sólidos, abrir furos, gerar STL binário ou avaliar uma malha existente |
 | Documentação | `/laudo` e `/exportar` | Relatório Markdown de cálculo com hash ou exportação da resposta |
 | Biblioteca local | `/indexar`, `/buscar`, `/vetores` | Busca textual em guias e documentos, com busca vetorial opcional |
@@ -150,6 +151,26 @@ python -X utf8 -m nova_forge stl placa.stl
 Também é possível usar `--spec projeto.json`. As primitivas são centradas na origem. Use `box` com `size`, `sphere` com `diameter` ou `cylinder` em Z com `diameter` e `height`. Combine sólidos em `parts` usando `union`, `intersection` ou `difference` (primeiro menos os demais). Cada objeto aceita `rotate` em graus XYZ seguido de `at` em mm XYZ.
 
 O gerador reabre os bytes STL antes de gravar e recusa sobrescrita. O relatório assume mm e informa dimensões, volume em mm³, componentes conectados da superfície, fechamento, orientação e triângulos degenerados. Confira folgas, espessuras, resistência e suportes no projeto e no fatiador. A verificação geométrica não garante impressão bem-sucedida.
+
+## Verificação formal com Lean 4
+
+O NovaForge integra o assistente de provas **Lean 4** (criado por Leonardo de Moura) como camada opcional de verificação formal *fail-closed* — bloqueando `sorry`, `admit`, `axiom` customizado, `unsafe` e `native_decide`. Quando o compilador `lean` está instalado localmente (via [elan](https://lean-lang.org/lean4/doc/setup.html) ou `NOVA_LEAN_BIN`), blocos ```` ```lean ```` nas respostas da IA são compilados e verificados no kernel do Lean; se houver erro, o diagnóstico exato volta para a IA corrigir automaticamente.
+
+```bash
+# Status do compilador Lean 4 local
+python -m nova_forge lean --status
+
+# Verificar prova formal inline
+python -m nova_forge lean --code "theorem rpm_ok : (17700 : Nat) = 60 * 295 := by omega"
+
+# Verificar invariante de engenharia (fator de segurança exato)
+python -m nova_forge lean '{"op":"safety_factor","allowable":250,"actual":100,"min_fs":1.5}'
+
+# Verificar um módulo da biblioteca formal embutida (lean/NovaForge)
+python -m nova_forge lean lean/NovaForge/Units.lean
+```
+
+No chat interativo, use `/provar` ou `/perfil formal`. Via servidor MCP, a ferramenta `novaforge_lean_verify` expõe o mesmo verificador para agentes externos. A pasta `lean/` contém uma biblioteca inicial 100% offline de invariantes de engenharia (`NovaForge.Units`, `NovaForge.Safety` e `NovaForge.Control`) que compila sem precisar baixar a Mathlib.
 
 ## Como conferir os resultados
 

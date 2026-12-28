@@ -52,6 +52,7 @@ HELP = {
     "/analisar": "JSON do laboratório para calcular e pedir revisão à IA",
     "/unidades": "JSON SI: convert, check ou formula_check",
     "/testar": "executar trecho Python no sandbox isolado",
+    "/provar": "verificar prova Lean 4 (status, arquivo.lean, código ou JSON de invariante)",
     "/laudo": "JSON do laboratório -> laudo Markdown reproduzível com SHA-256",
     "/exportar": "salvar última resposta/laudo em arquivo Markdown local",
     "/doctor": "autodiagnóstico SQLite/FTS5, BLOBs float32, hardware e núcleo local",
@@ -329,6 +330,21 @@ async def interact(args) -> int:
                     elif cmd == "/testar":
                         from .sandbox import run_python_sandbox
                         emit((await asyncio.to_thread(run_python_sandbox, arg, run_linters=True)).to_dict())
+                    elif cmd == "/provar":
+                        from .lean_verifier import (
+                            detect_lean_toolchain,
+                            synthesize_engineering_proof,
+                            verify_lean_code,
+                            verify_lean_file,
+                        )
+                        if not arg or arg.lower() == "status":
+                            emit(await asyncio.to_thread(detect_lean_toolchain))
+                        elif arg.startswith("{"):
+                            emit(await asyncio.to_thread(synthesize_engineering_proof, json.loads(arg)))
+                        elif Path(arg.strip('"')).is_file():
+                            emit((await asyncio.to_thread(verify_lean_file, Path(arg.strip('"')))).to_dict())
+                        else:
+                            emit((await asyncio.to_thread(verify_lean_code, arg)).to_dict())
                     elif cmd == "/laudo":
                         from .math_sandbox import dispatch_math_operation
                         from .report import build_report, render_report_markdown

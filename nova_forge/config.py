@@ -41,6 +41,12 @@ PROFILES: Dict[str, str] = {
     "produto": "Desenhe fluxo objetivo, falha recuperável, privacidade e operação offline.",
     "auditoria": "Procure o contraexemplo mais simples com gravidade, evidência e correção.",
     "prototipo": "Compare duas abordagens viáveis com restrições e experimento de invalidação.",
+    "formal": (
+        "Especialista em verificação formal com Lean 4. Escreva teoremas e invariantes de engenharia "
+        "em blocos ```lean ... ``` válidos em Lean 4 puro (rfl, simp, omega, decide, induction, cases). "
+        "Nunca use sorry, admit ou axiom customizado. Valide com a ferramenta lean antes de concluir e "
+        "corrija imediatamente qualquer erro ou objetivo não resolvido reportado pelo compilador."
+    ),
 }
 
 EVIDENCE = (
