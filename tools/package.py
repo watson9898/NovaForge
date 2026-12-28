@@ -10,7 +10,7 @@ from typing import List
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "5.0.0"
+VERSION = "5.1.0"
 
 FILES = """
 LICENSE assets/terminal.png assets/unidades.png assets/malha.png
@@ -23,18 +23,20 @@ skills/learned/README.md
 models/LEIA_AQUI.txt
 evals/golden_set.json evals/run_eval.py evals/independent_eval.py
 tools/package.py tools/NovaForge.ico tools/build.ps1 tools/Launcher.cs
+lean/lean-toolchain lean/lakefile.toml lean/lake-manifest.json lean/NovaForge.lean
+lean/NovaForge/Units.lean lean/NovaForge/Safety.lean lean/NovaForge/Control.lean
 """.split()
 
 for directory, suffix, names in (
     ("nova_forge", ".py", """__init__ __main__ acceptance blackboard cli config council
-        cad claims collab fs_code_tools memory_graph normalizer openrouter_bridge router
+        cad claims collab fs_code_tools lean_verifier memory_graph normalizer openrouter_bridge router
         doctor domain_router evolution intelligence knowledge llm_client local math_sandbox mcp_server
         planner proc_lock provenance report sandbox terminal tool_agent units verifier"""),
     ("nova_forge/runtime", ".py", "__init__ engine gguf registry server"),
-    ("tests", ".py", """test_e2e_live test_engineering test_offline test_product test_runtime test_unit test_v3
+    ("tests", ".py", """test_e2e_live test_engineering test_lean test_offline test_product test_runtime test_unit test_v3
         test_cad test_v5_claims test_v5_collab test_v5_integrations test_v5_router"""),
     ("skills", ".md", """ai-foundations-canon cad-parametric-and-software-patterns electrical-engineering-power-systems
-        engineering-math-handbook math-engineering-phd-curriculum metodo-experimental
+        engineering-math-handbook lean4-formal-verification math-engineering-phd-curriculum metodo-experimental
         workflow-clean-minimal-code workflow-systematic-debugging workflow-verification-discipline
         motor-vibration-predictive-iso20816 programming-languages-canon software-bambu-studio-a1-fdm
         software-hardware-architecture software-openscad-parametric-3d"""),

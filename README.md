@@ -1,12 +1,12 @@
 <p align="center"><img src="assets/novaforge_icon.svg" width="96" alt="NovaForge"></p>
-<h1 align="center">NovaForge 5.0</h1>
-<p align="center"><strong>Engenharia, cálculos verificáveis e modelagem 3D no seu computador</strong></p>
+<h1 align="center">NovaForge 5.1</h1>
+<p align="center"><strong>Engenharia, cálculos verificáveis, verificação formal Lean 4 e modelagem 3D no seu computador</strong></p>
 <p align="center">
   <a href="https://github.com/watson9898/NovaForge/releases/latest"><img alt="Versão estável" src="https://img.shields.io/github/v/release/watson9898/NovaForge?color=16836d"></a>
-  <img alt="92 testes locais aprovados na versão 5.0" src="https://img.shields.io/badge/testes_locais_v5.0-92%2F92-16836d">
+  <img alt="Verificação formal Lean 4 integrada" src="https://img.shields.io/badge/verificação_formal-Lean_4-16836d">
   <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licença-MIT-16836d"></a>
 </p>
-<p align="center"><a href="https://github.com/watson9898/NovaForge/releases/download/v5.0.0/NovaForge-5.0.0.zip"><strong>Baixar para Windows</strong></a> · <a href="#instalação">Instalação</a> · <a href="#novaforge-e-ollama">Comparação com Ollama</a> · <a href="#criador">Criador</a></p>
+<p align="center"><a href="https://github.com/watson9898/NovaForge/releases/download/v5.1.0/NovaForge-5.1.0.zip"><strong>Baixar para Windows</strong></a> · <a href="#instalação">Instalação</a> · <a href="#verificação-formal-com-lean-4">Lean 4</a> · <a href="#novaforge-e-ollama">Comparação com Ollama</a> · <a href="#criador">Criador</a></p>
 
 Um motor gira a **1.770 rpm**. Qual é a frequência de rotação? O NovaForge converte a medida para **29,5 Hz**, mostra a unidade e registra a operação. Se a próxima tarefa for desenhar um flange, você pode definir as medidas em JSON, gerar o STL e conferir a malha no mesmo terminal.
 
