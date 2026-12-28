@@ -176,6 +176,28 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_lean.add_argument("--allow-axioms", action="store_true")
     p_lean.add_argument("--status", action="store_true", help="Mostra status do compilador Lean 4 local")
 
+    p_cat = sub.add_parser("catalog", help="Catálogo determinístico de materiais, roscas ISO e rolamentos")
+    p_cat.add_argument("json_payload", nargs="?", default="")
+    p_cat.add_argument("--material", default="")
+    p_cat.add_argument("--thread", default="")
+    p_cat.add_argument("--bearing", default="")
+    p_cat.add_argument("--rpm", type=float, default=None)
+
+    p_cert = sub.add_parser("certify", help="Projeto certificado: Catálogo + Física + Prova Lean 4 + CAD + SHA-256")
+    p_cert.add_argument("json_payload", help="Objeto JSON da placa/suporte (material, fastener, load_n, length_mm, width_mm)")
+    p_cert.add_argument("--format", choices=["markdown", "json"], default="json")
+
+    p_pot = sub.add_parser("pot", help="Program-of-Thought seguro com guarda dimensional SI (SymPy + Pint)")
+    p_pot.add_argument("file", nargs="?", default="")
+    p_pot.add_argument("--code", default="")
+    p_pot.add_argument("--timeout", type=float, default=5.0)
+
+    p_dist = sub.add_parser("distill", help="Gera dataset RLVR ChatML JSONL 100% verificado para fine-tuning LoRA 3B")
+    p_dist.add_argument("--output", default="dist/novaforge_rlvr.jsonl")
+    p_dist.add_argument("--samples", type=int, default=120)
+    p_dist.add_argument("--seed", type=int, default=202612)
+    p_dist.add_argument("--no-lean", action="store_true")
+
     p_rep = sub.add_parser("report", help="Gera laudo técnico reproduzível com SHA-256")
     p_rep.add_argument("json_payload")
     p_rep.add_argument("--title", default="Análise Técnica")
@@ -265,6 +287,41 @@ def main(argv: Optional[List[str]] = None) -> int:
         rep = verify_lean_file(Path(raw_target), timeout_sec=args.timeout, allow_axioms=args.allow_axioms)
         print(json.dumps(rep.to_dict(), ensure_ascii=False, indent=2))
         return 0 if rep.passed else 1
+    if args.cmd == "catalog":
+        from .engineering_db import dispatch_catalog_operation
+        if args.json_payload:
+            payload = json.loads(args.json_payload)
+        elif args.material:
+            payload = {"op": "material", "name": args.material}
+        elif args.thread:
+            payload = {"op": "thread", "size": args.thread}
+        elif args.bearing:
+            payload = {"op": "bearing", "code": args.bearing, **({"rpm": args.rpm} if args.rpm is not None else {})}
+        else:
+            payload = {"op": "list"}
+        print(json.dumps(dispatch_catalog_operation(payload), ensure_ascii=False, indent=2))
+        return 0
+    if args.cmd == "certify":
+        from .certified_design import certify_structural_plate, render_certificate_markdown
+        cert = certify_structural_plate(json.loads(args.json_payload))
+        print(json.dumps(cert, ensure_ascii=False, indent=2) if args.format == "json" else render_certificate_markdown(cert))
+        return 0 if cert.get("criteria_met") else 1
+    if args.cmd == "pot":
+        from .pot_engine import run_pot_engineering
+        code = args.code if args.code else Path(args.file).read_text(encoding="utf-8")
+        rep = run_pot_engineering(code, timeout_sec=args.timeout)
+        print(json.dumps(rep.to_dict(), ensure_ascii=False, indent=2))
+        return 0 if rep.passed else 1
+    if args.cmd == "distill":
+        from .rlvr_distill import generate_verified_rlvr_dataset
+        res = generate_verified_rlvr_dataset(
+            Path(args.output),
+            target_samples=args.samples,
+            seed=args.seed,
+            include_lean=not args.no_lean,
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0 if res.get("accepted_samples", 0) > 0 else 1
     if args.cmd == "report":
         payload = json.loads(args.json_payload)
         rep = build_report(args.title, payload, dispatch_math_operation(payload))

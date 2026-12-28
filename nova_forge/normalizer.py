@@ -48,9 +48,10 @@ _UNIT_AND_MATH_VOCAB: Tuple[str, ...] = (
     "rpm", "ohm", "ohms", "hertz", "watt", "watts", "volt", "volts",
     "amper", "ampere", "amperes", "kelvin", "celsius", "joule", "joules",
     "newton", "newtons", "pascal", "farad", "farads", "henry", "henrys",
-    "converta", "integral", "derivada", "incerteza", "potencia", "corrente",
-    "resistor", "fatorial", "funcao", "python", "rotacoes", "minuto",
-    "vezes", "quanto", "vazia",
+    "converta", "transforma", "transforme", "integral", "derivada", "incerteza",
+    "potencia", "corrente", "resistor", "fatorial", "funcao", "python",
+    "rotacoes", "minuto", "vezes", "quanto", "vazia", "vibracao", "frequencia",
+    "determinante", "matriz", "estavel", "inclinacao", "dimensao", "dimensional",
 )
 
 # Palavras curtas legítimas PT/EN que jamais devem sofrer "correção" para unidade/termo vizinho
@@ -65,16 +66,37 @@ _PROTECTED_WORDS = frozenset({
     "passa", "passe", "soma", "onda", "fase", "polo", "polos", "grau", "graus",
     "barra", "carga", "forca", "massa", "tempo", "ciclo", "malha", "planta",
     "quantos", "quantas", "converter", "converte", "meters", "metros",
+    "cabo", "cabos", "muda", "alta", "alto", "baixo", "baixa", "agua", "curva",
+    "ponto", "ponta", "bloco", "bomba", "motor", "ensaio", "folga", "chapa",
+    "placa", "furo", "furos", "norma", "valor", "media", "medio", "sobre",
+    "entre", "antes", "agora", "ainda", "muito", "pouco", "saber", "tenho",
+    "volta", "voltas", "conta", "contas", "pontos", "parte", "partes",
 })
 
 _COLLOQUIAL_MAP: Dict[str, str] = {
     "pra": "para",
+    "pro": "para o",
     "qdo": "quando",
     "qnto": "quanto",
     "qunto": "quanto",
     "qntos": "quantos",
+    "qntas": "quantas",
     "eh": "e",
+    "ta": "esta",
     "pasa": "passa",
+    "conveta": "converta",
+    "veses": "vezes",
+    "funsao": "funcao",
+    "funssao": "funcao",
+    "pyton": "python",
+    "integrau": "integral",
+    "incertesa": "incerteza",
+    "corente": "corrente",
+    "resitor": "resistor",
+    "tranforma": "transforma",
+    "celcius": "celsius",
+    "kelvim": "kelvin",
+    "herts": "hertz",
 }
 
 _SI_PREFIX_WORDS: Tuple[Tuple[str, str], ...] = (

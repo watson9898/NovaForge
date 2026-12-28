@@ -183,8 +183,10 @@ class TestV3Core(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         lines = [json.loads(ln) for ln in proc.stdout.strip().splitlines()]
         self.assertEqual(len(lines), 6)
-        self.assertEqual(len(lines[1]["result"]["tools"]), 9)
-        self.assertIn("novaforge_lean_verify", {t["name"] for t in lines[1]["result"]["tools"]})
+        self.assertEqual(len(lines[1]["result"]["tools"]), 12)
+        tool_names = {t["name"] for t in lines[1]["result"]["tools"]}
+        self.assertIn("novaforge_lean_verify", tool_names)
+        self.assertIn("novaforge_certify_design", tool_names)
         unit_out = json.loads(lines[2]["result"]["content"][0]["text"])
         self.assertAlmostEqual(unit_out["value"], 29.5, places=6)
         self.assertGreaterEqual(len(lines[3]["result"]["resources"]), 2)

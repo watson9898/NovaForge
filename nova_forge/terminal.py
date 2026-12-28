@@ -53,6 +53,9 @@ HELP = {
     "/unidades": "JSON SI: convert, check ou formula_check",
     "/testar": "executar trecho Python no sandbox isolado",
     "/provar": "verificar prova Lean 4 (status, arquivo.lean, código ou JSON de invariante)",
+    "/catalogo": "materiais (metais/FDM), roscas ISO e rolamentos (JSON ou nome)",
+    "/certificar": "JSON de placa -> Física + Prova Lean 4 + CAD + Certificado SHA-256",
+    "/pot": "Program-of-Thought Python com guarda dimensional SI (SymPy + Pint)",
     "/laudo": "JSON do laboratório -> laudo Markdown reproduzível com SHA-256",
     "/exportar": "salvar última resposta/laudo em arquivo Markdown local",
     "/doctor": "autodiagnóstico SQLite/FTS5, BLOBs float32, hardware e núcleo local",
@@ -345,6 +348,25 @@ async def interact(args) -> int:
                             emit((await asyncio.to_thread(verify_lean_file, Path(arg.strip('"')))).to_dict())
                         else:
                             emit((await asyncio.to_thread(verify_lean_code, arg)).to_dict())
+                    elif cmd == "/catalogo":
+                        from .engineering_db import dispatch_catalog_operation
+                        if not arg or arg.lower() == "listar":
+                            emit(dispatch_catalog_operation({"op": "list"}))
+                        elif arg.startswith("{"):
+                            emit(dispatch_catalog_operation(json.loads(arg)))
+                        elif re.fullmatch(r"[Mm]?\d+(?:\.\d+)?", arg):
+                            op_c = {"op": "bearing", "code": arg} if arg.isdigit() and len(arg) == 4 else {"op": "thread", "size": arg}
+                            emit(dispatch_catalog_operation(op_c))
+                        else:
+                            emit(dispatch_catalog_operation({"op": "material", "name": arg}))
+                    elif cmd == "/certificar":
+                        from .certified_design import certify_structural_plate, render_certificate_markdown
+                        cert = await asyncio.to_thread(certify_structural_plate, json.loads(arg))
+                        last_output_md = render_certificate_markdown(cert)
+                        print(clean(last_output_md))
+                    elif cmd == "/pot":
+                        from .pot_engine import run_pot_engineering
+                        emit((await asyncio.to_thread(run_pot_engineering, arg)).to_dict())
                     elif cmd == "/laudo":
                         from .math_sandbox import dispatch_math_operation
                         from .report import build_report, render_report_markdown
