@@ -647,7 +647,22 @@ async def route_query_async(
         for rec in pl.precomputed_records:
             res_r = rec.get("result") or {}
             op_r = str(res_r.get("operation") or "")
-            t_map = "units_convert" if op_r == "unit_convert" else ("units_check" if op_r.startswith("unit_") or "compatible" in res_r else ("uncertainty" if op_r == "uncertainty" else ("iso20816" if "iso_20816_3" in res_r else "calc")))
+            if op_r == "unit_convert":
+                t_map = "units_convert"
+            elif op_r == "formula_eval":
+                t_map = "formula_eval"
+            elif op_r == "structural_beam":
+                t_map = "beam"
+            elif op_r in ("transfer_laplace", "transfer_z", "bode_response", "control_margins"):
+                t_map = "control"
+            elif op_r == "uncertainty":
+                t_map = "uncertainty"
+            elif "iso_20816_3" in res_r:
+                t_map = "iso20816"
+            elif op_r.startswith("unit_") or op_r == "formula_check":
+                t_map = "units_check"
+            else:
+                t_map = "calc"
             sts.append(RoutedSubtask(tool=t_map, args=rec.get("args", {}), result=res_r))
         if pl.has_code_subtask:
             sts.append(RoutedSubtask(tool="code_test", args={"task": "python"}))

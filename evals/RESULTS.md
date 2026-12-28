@@ -48,3 +48,20 @@
 | Resposta completa típica (≤ 160 tokens) p50 / p95 | 15–40 s | **452,2 ms** / **902,9 ms** | < 6.000 ms | **Atingida** |
 | Throughput médio (GPU) | — | **61,2 tok/s** | — | Medido |
 | VRAM utilizada / total | — | **2.012 MB / 4.096 MB** | ≤ 3.700 MB | **Atingida** |
+
+## Fase v5.2 — Normalização + Extratores OOD + PoT/Pint + Catálogo + Projeto Certificado Lean 4 + RLVR (2026-12-28)
+
+Medição 100% determinística offline (sem chamada LLM; `human_ood_test.jsonl` mantido estritamente cego durante o desenvolvimento):
+
+| Conjunto | Itens | Routing Exato | Routing Parcial | Acerto Numérico | Abstenção Correta | Falsas Aprovações (Adv.) | p50 / p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `golden_set.json` | 92 | **100.0%** | 100.0% | **100.0%** | **100.0%** | **0** | 0.054 / 24.114 |
+| `human_ood_dev.jsonl` | 100 | **98.89%** | 98.89% | **97.06%** (68) | **90.0%** (10) | **0** / 10 | 1.405 / 6.495 |
+| `human_ood_test.jsonl` *(cego)* | 100 | **82.22%** | 85.56% | **83.82%** (68) | **50.0%** (10) | **0** / 10 | 1.752 / 9.295 |
+
+Delta real no conjunto **cego** (`human_ood_test.jsonl`, F3 v5.0 → v5.2):
+- Routing Exato: `57.78%` → **`82.22%`** (`+24.44 pp`)
+- Acerto Numérico: `48.53%` → **`83.82%`** (`+35.29 pp`, superando inclusive o roteador LLM F2 `79.41%` com latência ~455× menor)
+- Abstenção Correta: `30.0%` → **`50.0%`** (`+20.0 pp`)
+- Falsas Aprovações Adversariais: **`0 / 10`** (mantido)
+

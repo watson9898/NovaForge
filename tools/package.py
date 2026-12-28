@@ -10,7 +10,7 @@ from typing import List
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "5.1.0"
+VERSION = "5.2.0"
 
 FILES = """
 LICENSE assets/terminal.png assets/unidades.png assets/malha.png
@@ -29,12 +29,13 @@ lean/NovaForge/Units.lean lean/NovaForge/Safety.lean lean/NovaForge/Control.lean
 
 for directory, suffix, names in (
     ("nova_forge", ".py", """__init__ __main__ acceptance blackboard cli config council
-        cad claims collab fs_code_tools lean_verifier memory_graph normalizer openrouter_bridge router
+        cad certified_design claims collab engineering_db fs_code_tools gbnf lean_verifier
+        memory_graph normalizer onnx_router openrouter_bridge pot_engine rlvr_distill router
         doctor domain_router evolution intelligence knowledge llm_client local math_sandbox mcp_server
         planner proc_lock provenance report sandbox terminal tool_agent units verifier"""),
     ("nova_forge/runtime", ".py", "__init__ engine gguf registry server"),
     ("tests", ".py", """test_e2e_live test_engineering test_lean test_offline test_product test_runtime test_unit test_v3
-        test_cad test_v5_claims test_v5_collab test_v5_integrations test_v5_router"""),
+        test_cad test_v5_claims test_v5_collab test_v5_integrations test_v5_router test_v52_capabilities"""),
     ("skills", ".md", """ai-foundations-canon cad-parametric-and-software-patterns electrical-engineering-power-systems
         engineering-math-handbook lean4-formal-verification math-engineering-phd-curriculum metodo-experimental
         workflow-clean-minimal-code workflow-systematic-debugging workflow-verification-discipline

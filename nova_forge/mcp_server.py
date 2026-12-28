@@ -149,6 +149,50 @@ TOOLS_SPEC: List[Dict[str, Any]] = [
             },
         },
     },
+    {
+        "name": "novaforge_engineering_catalog",
+        "description": (
+            "Consulta determinística offline de materiais (metais + filamentos FDM anisotrópicos), "
+            "roscas métricas ISO (furo de broca e passante FDM) e rolamentos (com BPFO/BPFI/BSF/FTF)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "payload": {"type": "object", "description": "Ex.: {'op':'material','name':'petg'} ou {'op':'thread','size':'M6'} ou {'op':'bearing','code':'6205','rpm':1770}."},
+            },
+            "required": ["payload"],
+        },
+    },
+    {
+        "name": "novaforge_certify_design",
+        "description": (
+            "Compilador de Projeto Certificado: combina Catálogo + Física (viga/placa) + Prova Formal Lean 4 + "
+            "CAD Paramétrico JSON + hash SHA-256."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "spec": {"type": "object", "description": "Ex.: {'material':'petg','fastener':'M6','load_n':80,'length_mm':70,'width_mm':40,'min_safety_factor':2.0}."},
+                "format": {"type": "string", "enum": ["json", "markdown"]},
+            },
+            "required": ["spec"],
+        },
+    },
+    {
+        "name": "novaforge_pot_physics",
+        "description": (
+            "Executa script curto Program-of-Thought de engenharia em sandbox isolado com SymPy + Pint pré-injetados "
+            "(guarda dimensional SI automática; deve atribuir resultado a RESULT)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "code": {"type": "string", "description": "Código Python usando ureg/Q_/sp/math atribuindo a RESULT."},
+                "timeout_sec": {"type": "number", "description": "Timeout em segundos (0.5..15)."},
+            },
+            "required": ["code"],
+        },
+    },
 ]
 
 
@@ -321,6 +365,20 @@ class NovaForgeMCPServer:
                 )
                 out = rep.to_dict()
             return {"content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False, indent=2)}]}
+        if name == "novaforge_engineering_catalog":
+            from .engineering_db import dispatch_catalog_operation
+            out = dispatch_catalog_operation(args["payload"])
+            return {"content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False, indent=2)}]}
+        if name == "novaforge_certify_design":
+            from .certified_design import certify_structural_plate, render_certificate_markdown
+            cert = certify_structural_plate(args["spec"])
+            fmt = str(args.get("format") or "json").lower()
+            text = render_certificate_markdown(cert) if fmt == "markdown" else json.dumps(cert, ensure_ascii=False, indent=2)
+            return {"content": [{"type": "text", "text": text}]}
+        if name == "novaforge_pot_physics":
+            from .pot_engine import run_pot_engineering
+            rep = run_pot_engineering(str(args.get("code") or ""), timeout_sec=float(args.get("timeout_sec") or 5.0))
+            return {"content": [{"type": "text", "text": json.dumps(rep.to_dict(), ensure_ascii=False, indent=2)}]}
         raise ValueError(f"Ferramenta MCP desconhecida: {name}")
 
     def handle_message(self, msg: Dict[str, Any]) -> Optional[Dict[str, Any]]:

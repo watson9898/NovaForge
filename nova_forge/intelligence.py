@@ -36,6 +36,25 @@ def _stable_hash(token: str) -> Tuple[int, float]:
     return val % HASH_DIM, (1.0 if ((val >> 31) & 1) == 0 else -1.0)
 
 
+_MISSING_DATA_CUE_RE = re.compile(
+    r"\b(?:"
+    r"carga\s+desconhecida|resistencia\s+desconhecida|parametro\s+desconhecido|valor\s+desconhecido|"
+    r"nao\s+tenho\s+(?:o|a|os|as)|nao\s+anotei|nao\s+sei\s+(?:o|a|os|as|qual|se)|"
+    r"sem\s+(?:saber|informar|outros\s+dados|as\s+incertezas|incerteza|os\s+dados|resistencia|material|perfil|medicao)|"
+    r"esqueci\s+de\s+(?:colar|informar|anotar|passar|enviar)|"
+    r"faltando\s+(?:dados|parametros|medicao)|"
+    r"unknown\s+(?:load|resistance|material|parameter)|without\s+(?:knowing|the\s+resistance|uncertainties|data)|"
+    r"forgot\s+to\s+(?:paste|include|provide)"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def has_explicit_missing_data_cue(raw_text: str) -> bool:
+    """Detecta ausência explícita de parâmetros físicos/metrológicos indispensáveis (abstenção honesta)."""
+    return bool(_MISSING_DATA_CUE_RE.search(normalize(raw_text)))
+
+
 def extract_structural_signals(raw_text: str) -> List[float]:
     low = normalize(raw_text)
     sentences = [s.strip() for s in re.split(r"(?<=[.?!;])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9])|\n+", raw_text.strip()) if len(s.strip()) >= 4]
@@ -48,7 +67,9 @@ def extract_structural_signals(raw_text: str) -> List[float]:
     has_kw = bool(re.search(r"\d+(?:[.,]\d+)?\s*kw\b", low))
     has_sup = any(k in low for k in ("rigido", "rigida", "rigid", "flexivel", "flexible"))
     missing_iso = has_motor and any(k in low for k in ("vibracao", "iso", "classifique", "operar", "zona")) and not (has_rms and has_kw and has_sup)
-    missing_elec = ("circuito" in low or "corrente" in low) and any(k in low for k in ("sem resistencia", "sem informar", "apenas a tensao"))
+    missing_elec = (
+        ("circuito" in low or "corrente" in low) and any(k in low for k in ("sem resistencia", "sem informar", "apenas a tensao"))
+    ) or has_explicit_missing_data_cue(raw_text)
     has_code = any(k in low for k in ("funcao python", "script python", "em python", "def ", "valueerror", "typeerror", "implemente", "codigo python"))
     has_res = any(k in low for k in ("biblioteca", "academica", "artigo", "pagina", "citacao", "fontes locais", "pesquise", "literatura"))
     multi_cl = (len(sentences) >= 2) or any(c in low for c in (" e verifique ", " e diga ", " e escreva ", " alem disso "))
@@ -328,6 +349,9 @@ class OwnIntelligenceCore:
             if top_t[1] >= 0.22:
                 picked = [top_t[0]]
         p_miss = float(1.0 / (1.0 + math.exp(-float(np.clip(x @ self.w_conf + self.b_conf, -18.0, 18.0)))))
+        explicit_miss = has_explicit_missing_data_cue(text)
+        if explicit_miss:
+            p_miss = max(p_miss, 0.92)
         is_comp = is_comp_sig or intent == "compound_multi_task" or len(picked) >= 2
         if is_comp and len(picked) >= 2 and intent != "compound_multi_task" and pi[INTENT_CLASSES.index("compound_multi_task")] >= 0.20:
             intent = "compound_multi_task"

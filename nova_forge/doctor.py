@@ -12,6 +12,7 @@ from .config import ForgeConfig
 from .intelligence import get_intelligence_core
 from .knowledge import KnowledgeBase
 from .lean_verifier import detect_lean_toolchain
+from .onnx_router import detect_onnx_router_status
 from .runtime.engine import find_llama_server, get_system_memory
 from .runtime.registry import ModelRegistry
 
@@ -122,5 +123,6 @@ def run_doctor(config: Optional[ForgeConfig] = None) -> Dict[str, Any]:
             "metrics": core.train_metrics or core.evaluate_holdout(per_class=20),
         },
         "lean": detect_lean_toolchain(),
+        "onnx_router": detect_onnx_router_status(),
         "issues": issues,
     }

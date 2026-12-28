@@ -61,7 +61,7 @@ foreach ($dir in $links) {
 New-Item -Path $key -Force | Out-Null
 $values = @{
     DisplayName='NovaForge'
-    DisplayVersion='5.1.0'
+    DisplayVersion='5.2.0'
     DisplayIcon=$exe
     InstallLocation=$root
     UninstallString=('powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "' + $root + '\tools\windows.ps1" -Uninstall')

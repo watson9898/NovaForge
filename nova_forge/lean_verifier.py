@@ -695,3 +695,58 @@ def synthesize_engineering_proof(payload: dict[str, Any]) -> dict[str, Any]:
     raise ValueError(
         f"Operação Lean desconhecida ({op!r}). Use: 'verify', 'safety_factor', 'rpm_to_hz' ou 'bounds_check'."
     )
+
+
+def compute_statement_hash(statement: str) -> str:
+    """Calcula hash SHA-256 canônico do enunciado de um teorema (sem comentários/espaços extras)."""
+    import hashlib
+
+    cleaned = strip_lean_comments(statement)
+    canonical = re.sub(r"\s+", " ", cleaned).strip()
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def verify_lean_with_frozen_statement(
+    expected_statement: str,
+    full_lean_code: str,
+    *,
+    timeout_sec: float = DEFAULT_TIMEOUT_SEC,
+    allow_axioms: bool = False,
+    strict_kernel: bool = True,
+) -> dict[str, Any]:
+    """Verifica prova Lean 4 garantindo que a IA não alterou o enunciado original (Statement Freeze-Hash).
+
+    Inspirado em harnesses modernos de verificação (ex.: hardy): congela o enunciado esperado sob
+    hash SHA-256 antes da compilação e falha fechado se o código submetido alterar a assinatura/proposição.
+    """
+    expected_clean = re.sub(r"\s+", " ", strip_lean_comments(expected_statement)).strip()
+    expected_hash = compute_statement_hash(expected_statement)
+    body_clean = re.sub(r"\s+", " ", strip_lean_comments(full_lean_code)).strip()
+
+    if not expected_clean or expected_clean not in body_clean:
+        return {
+            "operation": "lean_verify_frozen",
+            "statement_hash": expected_hash,
+            "statement_preserved": False,
+            "available": find_lean_binary() is not None,
+            "executed": False,
+            "passed": False,
+            "verification_level": "formal_failed",
+            "feedback": (
+                "Enunciado do teorema alterado ou ausente na prova submetida "
+                f"(hash esperado: {expected_hash[:12]}). A IA não pode enfraquecer o teorema original."
+            ),
+        }
+
+    rep = verify_lean_code(
+        full_lean_code,
+        timeout_sec=timeout_sec,
+        allow_axioms=allow_axioms,
+        strict_kernel=strict_kernel,
+    )
+    return {
+        "operation": "lean_verify_frozen",
+        "statement_hash": expected_hash,
+        "statement_preserved": True,
+        **rep.to_dict(),
+    }
