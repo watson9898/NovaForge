@@ -76,6 +76,8 @@ class OptionalOnnxRouter:
         self.router_dir = router_dir or default_onnx_router_dir()
         self._session: Any = None
         self._tokenizer: Any = None
+        self._vocab_size: int | None = None
+        self._unk_id: int = 0
         self._loaded = False
 
     def _try_load(self) -> bool:
@@ -86,6 +88,7 @@ class OptionalOnnxRouter:
         if not status["ready"]:
             return False
         try:
+            import json
             import onnxruntime as ort
             from tokenizers import Tokenizer
 
@@ -93,7 +96,17 @@ class OptionalOnnxRouter:
             opts = ort.SessionOptions()
             opts.intra_op_num_threads = max(1, min(4, os.cpu_count() or 2))
             self._session = ort.InferenceSession(str(model_path), sess_options=opts, providers=["CPUExecutionProvider"])
-            self._tokenizer = Tokenizer.from_file(str(self.router_dir / "tokenizer.json"))
+            tok = Tokenizer.from_file(str(self.router_dir / "tokenizer.json"))
+            self._tokenizer = tok.compile() if hasattr(tok, "compile") and not hasattr(tok, "encode") else tok
+            cfg_path = self.router_dir / "config.json"
+            if cfg_path.is_file():
+                cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+                vs = cfg.get("vocab_size")
+                if isinstance(vs, int) and vs > 0:
+                    self._vocab_size = vs
+                unk = cfg.get("unk_token_id")
+                pad = cfg.get("pad_token_id")
+                self._unk_id = int(unk) if isinstance(unk, int) and unk >= 0 else (int(pad) if isinstance(pad, int) and pad >= 0 else 0)
             return True
         except Exception:
             self._session = None
@@ -109,7 +122,12 @@ class OptionalOnnxRouter:
             import numpy as np
 
             enc = self._tokenizer.encode(text[:1024])
-            ids = np.asarray([enc.ids[:256]], dtype=np.int64)
+            raw_ids = list(enc.ids[:256])
+            if self._vocab_size is not None:
+                vs = self._vocab_size
+                unk = self._unk_id
+                raw_ids = [i if 0 <= i < vs else unk for i in raw_ids]
+            ids = np.asarray([raw_ids], dtype=np.int64)
             mask = np.asarray([enc.attention_mask[:256]], dtype=np.int64)
             inputs = {i.name for i in self._session.get_inputs()}
             feed: dict[str, Any] = {"input_ids": ids}

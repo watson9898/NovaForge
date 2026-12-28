@@ -241,7 +241,19 @@ class PerformancePredictor:
                 "fits_vram_100pct": ((sz / float(2**20)) * 1.18 + 420.0) <= vram_free_mb,
                 "predicted_latency_sec": self.predict_latency_sec(name, sz, ram_available_mb, vram_free_mb, task_intent=task_intent),
             })
-        ranked.sort(key=lambda r: (r["predicted_latency_sec"], r["size_gb"]))
+        def _general_family_priority(model_name: str) -> int:
+            low = model_name.lower()
+            if task_intent == "code_generation":
+                if "coder" in low or "code" in low:
+                    return 0
+                return 1
+            if "coder" in low:
+                return 2
+            if any(k in low for k in ("qwen2.5:3b", "qwen2.5-fast", "qwen3", "qwen2.5", "llama", "mistral", "gemma", "phi")):
+                return 0
+            return 1
+
+        ranked.sort(key=lambda r: (r["predicted_latency_sec"], _general_family_priority(r["name"]), r["size_gb"], r["name"]))
         return ranked
 
 
