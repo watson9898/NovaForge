@@ -24,7 +24,7 @@ models/LEIA_AQUI.txt
 evals/golden_set.json evals/run_eval.py evals/independent_eval.py
 tools/package.py tools/NovaForge.ico tools/build.ps1 tools/Launcher.cs
 lean/lean-toolchain lean/lakefile.toml lean/lake-manifest.json lean/NovaForge.lean
-lean/NovaForge/Units.lean lean/NovaForge/Safety.lean lean/NovaForge/Control.lean
+lean/NovaForge/Units.lean lean/NovaForge/Safety.lean lean/NovaForge/Control.lean lean/NovaForge/Foundations.lean
 """.split()
 
 for directory, suffix, names in (
