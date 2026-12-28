@@ -12,7 +12,7 @@ from typing import Any, AsyncIterator, Dict, List, Optional
 from .blackboard import BlackboardDB
 from .claims import audit_claims
 from .config import EVIDENCE, PROFILES, ForgeConfig, ModelResolver, ResolvedRoles, infer_operation
-from .domain_router import classify_domain, is_cad
+from .domain_router import classify_domain, is_cad, is_lean
 from .evolution import EvolutionEngine
 from .intelligence import get_intelligence_core
 from .knowledge import KnowledgeBase
@@ -181,6 +181,8 @@ class CouncilOrchestrator:
         explicit_math_op = math_op is not None
         if profile == "geral" and not explicit_math_op and is_cad(goal):
             profile = "cad"
+        elif profile == "geral" and not explicit_math_op and is_lean(goal):
+            profile = "formal"
         ledger = ProvenanceLedger()
         ledger.record_user_goal(goal)
         plan = ExecutionPlan()
@@ -319,6 +321,8 @@ class CouncilOrchestrator:
                 if abstained:
                     await asyncio.to_thread(self.evolution.record_structural_event_sync, domain, "tool_abstain", "missing_or_fabricated_inputs")
                     turn_checks.append(CheckResult("safety_abstention", True, "Abstenção determinística acionada.", "info"))
+                elif any(r.get("output", {}).get("ok") and r["name"] == "lean" for r in tool_records):
+                    turn_checks.append(CheckResult("lean_formal", True, "Prova formal verificada no kernel Lean 4.", "info"))
                 elif any(r.get("output", {}).get("ok") and r["name"] in ("math", "units") for r in tool_records):
                     turn_checks.append(CheckResult("math_sandbox", True, "Saída determinística anexada.", "info"))
                 if final_res.truncated:
@@ -384,6 +388,7 @@ class CouncilOrchestrator:
             # Fluxo padrão F0.4: 1 geração + verificação + no máximo 1 reparo (max_cycles <= 2)
             needs_strict_gate = (
                 chosen_strategy != "single_fast"
+                or profile == "formal"
                 or math_result is not None
                 or bool(plan.precomputed_records)
                 or plan.has_code_subtask

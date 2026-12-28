@@ -1,0 +1,6 @@
+name = "novaforge"
+version = "0.1.0"
+defaultTargets = ["NovaForge"]
+
+[[lean_lib]]
+name = "NovaForge"

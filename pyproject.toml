@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nova-forge"
-version = "5.0.0"
-description = "Engenheiro de bolso offline que confere cada cálculo: CLI, servidor MCP, motor matemático/dimensional SI e runtime GGUF local."
+version = "5.1.0"
+description = "Engenheiro de bolso offline que confere cada cálculo: CLI, servidor MCP, verificação formal Lean 4, motor matemático/dimensional SI e runtime GGUF local."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [
     {name = "NovaForge Contributors"},
 ]
-keywords = ["llm", "offline-ai", "mcp", "rag", "fts5", "sympy", "engineering", "verification"]
+keywords = ["llm", "offline-ai", "mcp", "rag", "fts5", "sympy", "lean4", "engineering", "verification"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",

@@ -169,6 +169,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_vcode.add_argument("--execute", action="store_true")
     p_vcode.add_argument("--timeout", type=float, default=4.0)
 
+    p_lean = sub.add_parser("lean", help="Verificação formal de provas e invariantes em Lean 4")
+    p_lean.add_argument("target", nargs="?", default="", help="Arquivo .lean ou payload JSON")
+    p_lean.add_argument("--code", default="", help="Código Lean 4 inline para verificar")
+    p_lean.add_argument("--timeout", type=float, default=15.0)
+    p_lean.add_argument("--allow-axioms", action="store_true")
+    p_lean.add_argument("--status", action="store_true", help="Mostra status do compilador Lean 4 local")
+
     p_rep = sub.add_parser("report", help="Gera laudo técnico reproduzível com SHA-256")
     p_rep.add_argument("json_payload")
     p_rep.add_argument("--title", default="Análise Técnica")
@@ -237,6 +244,27 @@ def main(argv: Optional[List[str]] = None) -> int:
         ok = all(c["passed"] for c in checks)
         print(json.dumps({"executed": False, "passed": ok, "checks": checks}, ensure_ascii=False, indent=2))
         return 0 if ok else 1
+    if args.cmd == "lean":
+        from .lean_verifier import detect_lean_toolchain, synthesize_engineering_proof, verify_lean_code, verify_lean_file
+        if args.status or (not args.target and not args.code):
+            info = detect_lean_toolchain()
+            print(json.dumps(info, ensure_ascii=False, indent=2))
+            return 0 if info["available"] else 1
+        if args.code:
+            rep = verify_lean_code(args.code, timeout_sec=args.timeout, allow_axioms=args.allow_axioms)
+            print(json.dumps(rep.to_dict(), ensure_ascii=False, indent=2))
+            return 0 if rep.passed else 1
+        raw_target = args.target.strip()
+        if raw_target.startswith("{"):
+            payload = json.loads(raw_target)
+            payload.setdefault("timeout_sec", args.timeout)
+            payload.setdefault("allow_axioms", args.allow_axioms)
+            res = synthesize_engineering_proof(payload)
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+            return 0 if res.get("passed") else 1
+        rep = verify_lean_file(Path(raw_target), timeout_sec=args.timeout, allow_axioms=args.allow_axioms)
+        print(json.dumps(rep.to_dict(), ensure_ascii=False, indent=2))
+        return 0 if rep.passed else 1
     if args.cmd == "report":
         payload = json.loads(args.json_payload)
         rep = build_report(args.title, payload, dispatch_math_operation(payload))

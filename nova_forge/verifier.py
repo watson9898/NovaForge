@@ -270,6 +270,30 @@ def verify_html_block(html: str) -> CheckResult:
     return CheckResult("html_balance", True, "Estrutura HTML5 balanceada")
 
 
+def verify_lean_block(code: str, *, execute_lean: bool = True) -> List[CheckResult]:
+    """Audita política fail-closed de provas Lean 4 e executa o compilador Lean quando disponível."""
+    from .lean_verifier import audit_lean_policy, verify_lean_code
+
+    violations = audit_lean_policy(code)
+    if violations:
+        return [CheckResult("lean_policy", False, " | ".join(violations))]
+
+    if not execute_lean:
+        return [CheckResult("lean_policy", True, "Política estática Lean 4 aprovada (sem sorry/axiom/unsafe)", severity="info")]
+
+    rep = verify_lean_code(code)
+    if not rep.available:
+        return [
+            CheckResult(
+                "lean_policy",
+                True,
+                "Política estática Lean 4 aprovada (compilador Lean 4 ausente no ambiente; verificação formal pendente).",
+                severity="warning",
+            )
+        ]
+    return [CheckResult("lean_formal", rep.passed, rep.feedback)]
+
+
 def extract_code_blocks(text: str) -> List[Tuple[str, str]]:
     return [(lang.strip().lower(), body.strip()) for lang, body in CODE_BLOCK_RE.findall(text)]
 
@@ -281,9 +305,10 @@ def verify_response(
     math_result: Optional[Dict[str, Any]] = None,
     ledger: Optional[ProvenanceLedger] = None,
     execute_safe_python: bool = False,
+    execute_lean: bool = True,
     goal: str = "",
 ) -> VerificationReport:
-    """Executa verificações determinísticas honestas + testes de aceitação + reconciliação texto-matemática/proveniência."""
+    """Executa verificações determinísticas honestas + Lean 4 formal + testes de aceitação + reconciliação."""
     checks: List[CheckResult] = list(extra_checks or [])
     blocks = extract_code_blocks(text)
     verified_artifact = False
@@ -293,6 +318,9 @@ def verify_response(
             continue
         if lang in ("py", "python"):
             checks.extend(verify_python_code(body, execute_safe=execute_safe_python, goal=goal))
+            verified_artifact = True
+        elif lang in ("lean", "lean4"):
+            checks.extend(verify_lean_block(body, execute_lean=execute_lean))
             verified_artifact = True
         elif lang == "json":
             checks.append(verify_json_block(body))
@@ -347,6 +375,7 @@ def verify_response(
 
     failed = [c for c in checks if not c.passed]
     warnings = [c for c in checks if c.passed and c.severity == "warning"]
+    formal_ok = any(c.kind == "lean_formal" and c.passed for c in checks)
     executed = any(c.kind == "sandbox_exec" and c.passed for c in checks)
     acceptance_ok = any(c.kind == "acceptance_tests" and c.passed for c in checks)
 
@@ -355,13 +384,17 @@ def verify_response(
         total_n = max(1, len(checks))
         score = min(0.45, max(0.0, (total_n - len(failed) - 0.15 * len(warnings)) / float(total_n)))
         level = "failed"
-    elif not verified_artifact and not executed and not any(c.kind in ("math_sandbox", "numeric_grounding") and c.passed for c in checks):
+    elif not verified_artifact and not formal_ok and not executed and not any(c.kind in ("math_sandbox", "numeric_grounding") and c.passed for c in checks):
         score = 0.50 if not warnings else 0.40
         level = "unverified_prose"
     else:
         total_n = max(1, len(checks))
         score = max(0.0, (total_n - 0.15 * len(warnings)) / float(total_n))
-        level = "acceptance_verified" if acceptance_ok else ("executed" if executed else "static_verified")
+        level = (
+            "formal_verified"
+            if formal_ok
+            else ("acceptance_verified" if acceptance_ok else ("executed" if executed else "static_verified"))
+        )
 
     feedback = ""
     if failed:

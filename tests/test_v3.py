@@ -183,13 +183,15 @@ class TestV3Core(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         lines = [json.loads(ln) for ln in proc.stdout.strip().splitlines()]
         self.assertEqual(len(lines), 6)
-        self.assertEqual(len(lines[1]["result"]["tools"]), 8)
+        self.assertEqual(len(lines[1]["result"]["tools"]), 9)
+        self.assertIn("novaforge_lean_verify", {t["name"] for t in lines[1]["result"]["tools"]})
         unit_out = json.loads(lines[2]["result"]["content"][0]["text"])
         self.assertAlmostEqual(unit_out["value"], 29.5, places=6)
         self.assertGreaterEqual(len(lines[3]["result"]["resources"]), 2)
         prompts = lines[4]["result"]["prompts"]
-        self.assertEqual(len(prompts), 9)
+        self.assertEqual(len(prompts), 10)
         self.assertIn("perfil_cad", {p["name"] for p in prompts})
+        self.assertIn("perfil_formal", {p["name"] for p in prompts})
         self.assertIn("CONTRATO NOVAFORGE", lines[5]["result"]["messages"][0]["content"]["text"])
 
     def test_v31_formula_units_gum_control_beam_and_doctor(self) -> None:

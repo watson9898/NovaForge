@@ -40,7 +40,7 @@ async def ask_openrouter_async(
         "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
         "HTTP-Referer": "https://novaforge.local",
-        "X-Title": "NovaForge 5.0",
+        "X-Title": "NovaForge 5.1",
     }
     async with httpx.AsyncClient(timeout=timeout_sec) as client:
         r = await client.post("https://openrouter.ai/api/v1/chat/completions", json=payload, headers=headers)

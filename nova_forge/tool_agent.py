@@ -9,6 +9,7 @@ from typing import Any, AsyncIterator, Dict, List, Optional, Set
 
 from .domain_router import classify_domain, normalize
 from .knowledge import KnowledgeBase
+from .lean_verifier import synthesize_engineering_proof
 from .llm_client import ChatResult, LocalEngineClient
 from .math_sandbox import dispatch_math_operation
 from .provenance import ProvenanceLedger
@@ -22,7 +23,7 @@ TOOL_ACTION_SCHEMA: Dict[str, Any] = {
         "action": {"type": "string", "enum": ["tool", "tools", "final"]},
         "name": {
             "type": "string",
-            "enum": ["math", "units", "kb_search", "verify_code"],
+            "enum": ["math", "units", "kb_search", "verify_code", "lean"],
         },
         "args": {"type": "object"},
         "calls": {
@@ -30,7 +31,7 @@ TOOL_ACTION_SCHEMA: Dict[str, Any] = {
             "items": {
                 "type": "object",
                 "properties": {
-                    "name": {"type": "string", "enum": ["math", "units", "kb_search", "verify_code"]},
+                    "name": {"type": "string", "enum": ["math", "units", "kb_search", "verify_code", "lean"]},
                     "args": {"type": "object"},
                 },
                 "required": ["name", "args"],
@@ -43,7 +44,7 @@ TOOL_ACTION_SCHEMA: Dict[str, Any] = {
 
 TOOL_SYSTEM_PROMPT = (
     "Você é o Agente Verificável do NovaForge. Responda EXCLUSIVAMENTE um JSON válido por turno:\n"
-    '1) Uma ferramenta: {"action":"tool","name":"math|units|kb_search|verify_code","args":{...}}\n'
+    '1) Uma ferramenta: {"action":"tool","name":"math|units|kb_search|verify_code|lean","args":{...}}\n'
     '2) Várias ferramentas juntas: {"action":"tools","calls":[{"name":"units","args":{...}},{"name":"units","args":{...}}]}\n'
     '3) Resposta final: {"action":"final","answer":"Explique aqui o resultado técnico completo em português com os valores calculados."}\n\n'
     "REGRAS OBRIGATÓRIAS:\n"
@@ -59,6 +60,11 @@ TOOL_SYSTEM_PROMPT = (
     "  * check: {\"op\":\"check\",\"lhs_unit\":\"...\",\"rhs_unit\":\"...\"}\n"
     "  * formula_check: {\"op\":\"formula_check\",\"expr\":\"...\",\"vars\":{\"L\":\"H\"},\"target_unit\":\"Hz\"}\n"
     "  Se o pedido tiver 2 verificações, use action='tools' para fazer ambas no mesmo turno!\n"
+    "- Para PROVA FORMAL / LEAN 4 -> CHAME 'lean' ANTES de 'final' com {\"payload\": ...}:\n"
+    "  * verify: {\"op\":\"verify\",\"code\":\"theorem ... := by ...\"} (nunca use sorry/admit/axiom)\n"
+    "  * safety_factor: {\"op\":\"safety_factor\",\"allowable\":250,\"actual\":100,\"min_fs\":1.5}\n"
+    "  * rpm_to_hz: {\"op\":\"rpm_to_hz\",\"rpm\":1770,\"hz\":29.5}\n"
+    "  * bounds_check: {\"op\":\"bounds_check\",\"value\":2.1,\"lower\":0,\"upper\":2.8}\n"
     "- Para CÓDIGO Python/HTML/JSON -> NUNCA chame 'math'; entregue em 'final' com bloco ```python ... ```.\n"
     "- NUNCA contrarie o <tool_result>."
 )
@@ -71,6 +77,7 @@ _MATH_OP_ALIASES = frozenset({
     "uncertainty",
 })
 _UNIT_OP_ALIASES = frozenset({"convert", "check", "formula_check", "formula"})
+_LEAN_OP_ALIASES = frozenset({"lean_verify", "safety_factor", "rpm_to_hz", "bounds_check"})
 
 _NUM_RE = re.compile(r"(?<![A-Za-z0-9_])-?\d+(?:[.,]\d+)?(?![A-Za-z0-9_])")
 _CRITICAL_MEASUREMENT_FIELDS = (
@@ -188,6 +195,12 @@ def _format_tool_evidence(records: List[Dict[str, Any]]) -> str:
                 )
         elif name == "verify_code" and isinstance(res, dict):
             lines.append(f"- verify_code: executed={res.get('executed')} passed={res.get('passed')}")
+        elif name == "lean" and isinstance(res, dict):
+            thms = ", ".join(res.get("theorems_checked") or []) or res.get("operation", "lean_verify")
+            lines.append(
+                f"- lean ({res.get('verification_level')}): passed={res.get('passed')} "
+                f"teoremas=[{thms}] ({res.get('duration_ms')} ms)"
+            )
     return "\n".join(lines)
 
 
@@ -206,10 +219,15 @@ def parse_tool_action(raw: str) -> Optional[Dict[str, Any]]:
     if not isinstance(obj, dict) or "{" in text[end:]:
         return None
     action = str(obj.get("action") or "").strip().lower()
-    if action in ("math", "units", "kb_search", "verify_code") or action in _MATH_OP_ALIASES or action in _UNIT_OP_ALIASES:
+    if (
+        action in ("math", "units", "kb_search", "verify_code", "lean")
+        or action in _MATH_OP_ALIASES
+        or action in _UNIT_OP_ALIASES
+        or action in _LEAN_OP_ALIASES
+    ):
         t_name = str(obj.get("name") or "").strip().lower()
         t_args = obj.get("args") if isinstance(obj.get("args"), dict) else {k: v for k, v in obj.items() if k not in ("action", "name")}
-        if action in ("math", "units") and t_name in (_MATH_OP_ALIASES | _UNIT_OP_ALIASES) and "op" not in t_args:
+        if action in ("math", "units", "lean") and t_name in (_MATH_OP_ALIASES | _UNIT_OP_ALIASES | _LEAN_OP_ALIASES) and "op" not in t_args:
             t_args = {"payload": {"op": t_name, **(t_args.get("payload") if isinstance(t_args.get("payload"), dict) else t_args)}}
             return {"action": "tools", "calls": [{"name": action, "args": t_args}]}
         return {"action": "tools", "calls": [{"name": action, "args": t_args}]}
@@ -238,6 +256,11 @@ async def execute_tool(name: str, args: Dict[str, Any], kb: KnowledgeBase, *, go
         raw_p = args.get("payload") if isinstance(args.get("payload"), dict) else args
         args = {"payload": {"op": low_name, **raw_p}}
         low_name = "units"
+    elif low_name in _LEAN_OP_ALIASES:
+        raw_p = args.get("payload") if isinstance(args.get("payload"), dict) else args
+        op_mapped = "verify" if low_name == "lean_verify" else low_name
+        args = {"payload": {"op": op_mapped, **raw_p}}
+        low_name = "lean"
 
     if low_name in ("math", "novaforge_math"):
         payload = args.get("payload") if isinstance(args.get("payload"), dict) else args
@@ -272,6 +295,15 @@ async def execute_tool(name: str, args: Dict[str, Any], kb: KnowledgeBase, *, go
     if low_name in ("units", "novaforge_units"):
         payload = args.get("payload") if isinstance(args.get("payload"), dict) else args
         return {"ok": True, "canonical_name": "units", "result": await asyncio.to_thread(dispatch_unit_operation, payload)}
+    if low_name in ("lean", "verify_lean", "novaforge_lean_verify"):
+        payload = args.get("payload") if isinstance(args.get("payload"), dict) else args
+        res_l = await asyncio.to_thread(synthesize_engineering_proof, payload)
+        return {
+            "ok": bool(res_l.get("passed")),
+            "canonical_name": "lean",
+            "result": res_l,
+            **({"error": res_l.get("feedback")} if not res_l.get("passed") else {}),
+        }
     if low_name in ("kb_search", "novaforge_search_kb"):
         query = str(args.get("query") or "").strip()
         bundle = await asyncio.to_thread(kb.retrieve_sync, query, classify_domain(query))
@@ -463,8 +495,11 @@ async def run_tool_loop(
                 }
                 repair_reasons.extend(c.message for c in rec.contradictions[:4])
         if extract_code_blocks(last_answer):
-            code_rep = verify_response(last_answer, execute_safe_python=True, goal=goal)
-            failed_code = [c for c in code_rep.checks if not c.passed and c.kind in ("python_ast", "sandbox_exec", "acceptance_tests")]
+            code_rep = verify_response(last_answer, execute_safe_python=True, execute_lean=True, goal=goal)
+            failed_code = [
+                c for c in code_rep.checks
+                if not c.passed and c.kind in ("python_ast", "sandbox_exec", "acceptance_tests", "lean_policy", "lean_formal")
+            ]
             if failed_code:
                 yield {
                     "type": "self_correction",
@@ -480,7 +515,7 @@ async def run_tool_loop(
                     "content": (
                         "FALHA DE VALIDAÇÃO INDEPENDENTE DETECTADA ANTES DA ENTREGA:\n"
                         + "\n".join(f"- {msg}" for msg in repair_reasons[:5])
-                        + "\nCorrija exatamente os pontos acima (mantendo blocos ```python``` completos se houver código e copiando fielmente os números/unidades SI verificados)."
+                        + "\nCorrija exatamente os pontos acima (mantendo blocos ```python``` ou ```lean``` completos sem sorry/axiom e copiando fielmente os números/unidades SI verificados)."
                         + no_think_suffix
                     ),
                 },

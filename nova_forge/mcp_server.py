@@ -132,6 +132,23 @@ TOOLS_SPEC: List[Dict[str, Any]] = [
             "required": ["goal"],
         },
     },
+    {
+        "name": "novaforge_lean_verify",
+        "description": (
+            "Verificação formal matemática e de invariantes de engenharia em Lean 4 (fail-closed: bloqueia sorry, "
+            "admit, axiom customizado e unsafe). Aceita código Lean direto (`code`) ou `payload` estruturado "
+            "(op='verify', 'safety_factor', 'rpm_to_hz', 'bounds_check')."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "code": {"type": "string", "description": "Código Lean 4 completo para verificar no kernel."},
+                "payload": {"type": "object", "description": "Payload estruturado opcional (ex.: {'op':'safety_factor','allowable':250,'actual':100,'min_fs':1.5})."},
+                "timeout_sec": {"type": "number", "description": "Timeout máximo em segundos (1..60, padrão 15)."},
+                "allow_axioms": {"type": "boolean", "description": "Permite declarações `axiom` (padrão false)."},
+            },
+        },
+    },
 ]
 
 
@@ -284,6 +301,25 @@ class NovaForgeMCPServer:
                 "prompt_evidence_block": plan.prompt_evidence_block,
                 "provenance": led.to_summary(),
             }
+            return {"content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False, indent=2)}]}
+        if name == "novaforge_lean_verify":
+            from .lean_verifier import synthesize_engineering_proof, verify_lean_code
+
+            if isinstance(args.get("payload"), dict):
+                payload = dict(args["payload"])
+                if "timeout_sec" in args and "timeout_sec" not in payload:
+                    payload["timeout_sec"] = args["timeout_sec"]
+                if "allow_axioms" in args and "allow_axioms" not in payload:
+                    payload["allow_axioms"] = args["allow_axioms"]
+                out = synthesize_engineering_proof(payload)
+            else:
+                code = str(args.get("code") or "")
+                rep = verify_lean_code(
+                    code,
+                    timeout_sec=float(args.get("timeout_sec") or 15.0),
+                    allow_axioms=bool(args.get("allow_axioms", False)),
+                )
+                out = rep.to_dict()
             return {"content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False, indent=2)}]}
         raise ValueError(f"Ferramenta MCP desconhecida: {name}")
 

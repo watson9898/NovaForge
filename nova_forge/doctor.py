@@ -11,6 +11,7 @@ from .blackboard import BlackboardDB
 from .config import ForgeConfig
 from .intelligence import get_intelligence_core
 from .knowledge import KnowledgeBase
+from .lean_verifier import detect_lean_toolchain
 from .runtime.engine import find_llama_server, get_system_memory
 from .runtime.registry import ModelRegistry
 
@@ -120,5 +121,6 @@ def run_doctor(config: Optional[ForgeConfig] = None) -> Dict[str, Any]:
             "weights_exists": core.weights_path.is_file(),
             "metrics": core.train_metrics or core.evaluate_holdout(per_class=20),
         },
+        "lean": detect_lean_toolchain(),
         "issues": issues,
     }
