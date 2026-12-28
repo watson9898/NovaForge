@@ -92,6 +92,18 @@ def certify_structural_plate(spec: dict[str, Any]) -> dict[str, Any]:
     achieved_fs = float(beam["yield_safety_factor"])
     edge_margin_mm = round((width_mm - hole_diam_mm) / 2.0, 3)
 
+    # Concentração de tensão de Peterson ao redor do furo passante (r = d/w) + seção líquida
+    d_over_w = min(0.95, hole_diam_mm / width_mm) if width_mm > hole_diam_mm else 0.95
+    kt_hole = round(max(1.0, min(3.0, 3.0 - 3.13 * d_over_w + 3.66 * (d_over_w ** 2) - 1.53 * (d_over_w ** 3))), 3)
+    net_section_factor = (width_mm / (width_mm - hole_diam_mm)) if width_mm > hole_diam_mm else 10.0
+    peak_hole_stress_mpa = round(stress_mpa * net_section_factor * kt_hole, 4)
+    hole_safety_factor = round(allowable_mpa / peak_hole_stress_mpa, 3) if peak_hole_stress_mpa > 0 else 999.0
+
+    # Cisalhamento transversal / interlaminar (tau_max = 3F / (2*b*h))
+    max_shear_mpa = round((1.5 * load_n / (b_m * h_m)) / 1e6, 4)
+    allowable_shear_mpa = round((0.5 * float(mat["yield_z_mpa"])) if is_fdm else (allowable_mpa / math.sqrt(3.0)), 3)
+    shear_safety_factor = round(allowable_shear_mpa / max_shear_mpa, 3) if max_shear_mpa > 0 else 999.0
+
     # Monta teorema formal Lean 4 com inteiros exatos escalados (sem floating-point nem sorry!)
     # 1) allowable_mpa * 1000 >= round(min_fs * stress_mpa * 1000) usando frações exatas
     f_allow = Fraction(str(allowable_mpa))
@@ -177,6 +189,12 @@ def certify_structural_plate(spec: dict[str, Any]) -> dict[str, Any]:
             "max_deflection_mm": beam["max_deflection_mm"],
             "achieved_safety_factor": achieved_fs,
             "min_safety_factor": min_fs,
+            "stress_concentration_kt": kt_hole,
+            "peak_hole_stress_mpa": peak_hole_stress_mpa,
+            "hole_safety_factor": hole_safety_factor,
+            "max_shear_stress_mpa": max_shear_mpa,
+            "allowable_shear_mpa": allowable_shear_mpa,
+            "shear_safety_factor": shear_safety_factor,
         },
         "criteria_met": all_criteria_ok,
         "formal_proof": {
@@ -212,6 +230,7 @@ def render_certificate_markdown(cert: dict[str, Any]) -> str:
         f"- **Fixação:** {fas['thread']} (furo passante `{fas['hole_diam_mm']} mm`, folga `{fas['clearance_mm']} mm`)",
         f"- **Geometria:** `{geo['length_mm']} × {geo['width_mm']} × {geo['thickness_mm']} mm` (parede mín. `{geo['min_wall_mm']} mm`, margem de borda `{geo['edge_margin_mm']} mm`)",
         f"- **Física (viga engastada, F = {phy['load_n']} N):** `σ_max = {phy['max_bending_stress_mpa']:.3f} MPa`, `δ_max = {phy['max_deflection_mm']:.4f} mm`, **FS = {phy['achieved_safety_factor']:.2f}** (mín. `{phy['min_safety_factor']}`)",
+        f"- **Concentração no Furo & Cisalhamento:** `Kt = {phy['stress_concentration_kt']:.2f}`, `σ_pico_furo = {phy['peak_hole_stress_mpa']:.3f} MPa` (FS local `{phy['hole_safety_factor']:.2f}`), `τ_max = {phy['max_shear_stress_mpa']:.3f} MPa` vs `τ_adm = {phy['allowable_shear_mpa']:.2f} MPa` (FS cisalhamento `{phy['shear_safety_factor']:.2f}`)",
         "",
         "## Prova Formal (Lean 4)",
         "```lean",
