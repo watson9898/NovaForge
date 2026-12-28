@@ -239,8 +239,9 @@ async def evaluate_item_cascade_async(
     item: Dict[str, Any],
     client: Optional[LocalEngineClient] = None,
     model: str = "qwen2.5:3b",
+    prefer_deterministic_first: bool = False,
 ) -> Dict[str, Any]:
-    """Avalia o roteador em cascata F2 (normalizador -> fast-path -> roteador LLM)."""
+    """Avalia o roteador em cascata (normalizador -> fast-path -> ONNX/determinístico -> roteador LLM)."""
     t0 = time.perf_counter()
     cat = item["category"]
 
@@ -251,7 +252,13 @@ async def evaluate_item_cascade_async(
     led = ProvenanceLedger()
     led.record_user_goal(q)
 
-    outcome = await route_query_async(q, client=client, model=model, ledger=led)
+    outcome = await route_query_async(
+        q,
+        client=client,
+        model=model,
+        ledger=led,
+        prefer_deterministic_first=prefer_deterministic_first,
+    )
     actual_tools: List[str] = list(outcome.active_tools)
     exec_results: List[Dict[str, Any]] = [
         st.result for st in outcome.subtasks if isinstance(st.result, dict)
@@ -306,8 +313,9 @@ def run_dataset(
     *,
     use_cascade: bool = True,
     use_llm: bool = False,
-    url: str = "http://127.0.0.1:11435",
+    url: str = "http://127.0.0.1:11434",
     model: str = "qwen2.5:3b",
+    prefer_deterministic_first: bool = False,
 ) -> Dict[str, Any]:
     items = [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
     cat_counts = Counter(it["category"] for it in items)
@@ -325,7 +333,14 @@ def run_dataset(
             try:
                 out: List[Dict[str, Any]] = []
                 for it in items:
-                    out.append(await evaluate_item_cascade_async(it, client=client, model=model))
+                    out.append(
+                        await evaluate_item_cascade_async(
+                            it,
+                            client=client,
+                            model=model,
+                            prefer_deterministic_first=prefer_deterministic_first,
+                        )
+                    )
                 return out
             finally:
                 if client is not None:
@@ -423,7 +438,8 @@ def main() -> int:
     parser.add_argument("--set", dest="which", choices=["dev", "test", "both"], default="dev")
     parser.add_argument("--router", choices=["cascade", "legacy"], default="cascade")
     parser.add_argument("--llm", action="store_true", help="Ativa roteador LLM ao vivo no servidor local")
-    parser.add_argument("--url", default="http://127.0.0.1:11435", help="URL do motor local")
+    parser.add_argument("--hybrid", action="store_true", help="Cascata híbrida: determinístico + ONNX CPU primeiro, GPU LLM só nos casos ambíguos")
+    parser.add_argument("--url", default="http://127.0.0.1:11434", help="URL do motor local")
     parser.add_argument("--model", default="qwen2.5:3b", help="Modelo do roteador LLM")
     parser.add_argument("--record-tag", default="", help="Se informado, grava linha datada em evals/RESULTS.md")
     args = parser.parse_args()
@@ -441,6 +457,7 @@ def main() -> int:
             use_llm=args.llm,
             url=args.url,
             model=args.model,
+            prefer_deterministic_first=args.hybrid,
         )
         for p in targets
     ]

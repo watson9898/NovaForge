@@ -22,6 +22,7 @@ from typing import Any
 from .certified_design import certify_structural_plate, render_certificate_markdown
 from .engineering_db import BEARINGS, MATERIALS, METRIC_THREADS, lookup_bearing, lookup_material, lookup_thread
 from .lean_verifier import find_lean_binary, verify_lean_code
+from .math_sandbox import dispatch_math_operation
 from .provenance import ProvenanceLedger
 from .router import ROUTER_SYSTEM_PROMPT, execute_formula_eval
 from .units import dispatch_unit_operation
@@ -170,7 +171,48 @@ def generate_verified_rlvr_dataset(
             )
             _accept(_make_record(system=_ASSISTANT_SYSTEM, user=q, assistant=ans, category="catalog_verified", verification_level="catalog_verified"))
 
-    # 4) Abstenção honesta (ensina o 3B a NUNCA fabricar parâmetros ausentes!)
+    # 4) Matemática Pura Verificada (Cálculo, Álgebra Linear, Teoria dos Números e Equações)
+    math_pure_n = max(6, n_target // 6)
+    for _ in range(math_pure_n):
+        kind_m = rng.choice(["derivative", "integral", "det", "eval"])
+        if kind_m == "derivative":
+            a = rng.choice([2, 3, 4, 5])
+            p = rng.choice([2, 3, 4])
+            pt = rng.choice([1, 2, 3])
+            expr = f"{a}*x^{p}"
+            res_m = dispatch_math_operation({"op": "derivative", "expr": expr, "var": "x", "point": pt})
+            if "value" in res_m:
+                q = f"Calcule a derivada de f(x) = {expr} no ponto x = {pt}."
+                ans = f"A derivada simbólica é f'(x) = {res_m.get('symbolic', '')} e em x = {pt} vale exatamente {res_m['value']:g}."
+                _accept(_make_record(system=_ASSISTANT_SYSTEM, user=q, assistant=ans, category="pure_math_verified", verification_level="symbolic_verified"))
+        elif kind_m == "integral":
+            a = rng.choice([2, 3, 6])
+            p = rng.choice([1, 2])
+            hi = rng.choice([2, 3, 4])
+            expr = f"{a}*x^{p}"
+            res_m = dispatch_math_operation({"op": "integral", "expr": expr, "var": "x", "lower": 0, "upper": hi})
+            if "value" in res_m:
+                q = f"Qual a integral definida de {expr} de x = 0 até x = {hi}?"
+                ans = f"A integral definida de {expr} em [0, {hi}] é exatamente {res_m['value']:g}."
+                _accept(_make_record(system=_ASSISTANT_SYSTEM, user=q, assistant=ans, category="pure_math_verified", verification_level="symbolic_verified"))
+        elif kind_m == "det":
+            m11, m12 = rng.choice([1, 2, 3, 5]), rng.choice([1, 2, 4])
+            m21, m22 = rng.choice([1, 3, 4]), rng.choice([2, 4, 5, 6])
+            res_m = dispatch_math_operation({"op": "linear_algebra", "matrix": [[m11, m12], [m21, m22]]})
+            if "determinant" in res_m:
+                q = f"Calcule o determinante da matriz [[{m11}, {m12}], [{m21}, {m22}]]."
+                ans = f"O determinante é ({m11}×{m22}) - ({m12}×{m21}) = {res_m['determinant']:g} (posto = {res_m.get('rank', 2)})."
+                _accept(_make_record(system=_ASSISTANT_SYSTEM, user=q, assistant=ans, category="pure_math_verified", verification_level="symbolic_verified"))
+        else:
+            b_val = rng.choice([3, 5, 7, 11])
+            c_val = rng.choice([2, 4, 6, 8])
+            res_m = dispatch_math_operation({"op": "eval", "expr": f"({b_val}^2 + {c_val}^2)"})
+            if "value" in res_m:
+                q = f"Quanto vale {b_val}² + {c_val}²?"
+                ans = f"{b_val}² + {c_val}² = {res_m['value']:g}."
+                _accept(_make_record(system=_ASSISTANT_SYSTEM, user=q, assistant=ans, category="pure_math_verified", verification_level="symbolic_verified"))
+
+    # 5) Abstenção honesta ampliada (ensina o 3B a NUNCA fabricar parâmetros ausentes!)
     abst_pairs = [
         (
             "Tenho uma rede de 220 V ligada numa carga desconhecida. Qual a corrente?",
@@ -187,17 +229,76 @@ def generate_verified_rlvr_dataset(
             "Não é possível calcular a flecha da viga sem o módulo de elasticidade E (do material) e o momento de inércia I (da seção transversal). Informe E e I para o cálculo exato.",
             {"subtasks": [], "missing_info": ["young_pa", "inertia_m4"]},
         ),
+        (
+            "Um corpo está a 20 m/s. Qual é a energia cinética dele?",
+            "Não é possível calcular a energia cinética apenas com a velocidade de 20 m/s: falta informar a massa do corpo (em kg).",
+            {"subtasks": [], "missing_info": ["mass_kg"]},
+        ),
+        (
+            "Preciso saber o desvio-padrão de Y = 3*X + 2 sabendo que X = 10, mas não tenho a incerteza de X.",
+            "Não é possível propagar a incerteza (GUM) sem a incerteza-padrão u(X) da variável de entrada X.",
+            {"subtasks": [], "missing_info": ["uncertainties"]},
+        ),
+        (
+            "Qual a frequência de ressonância de um circuito LC com L = 10 mH? Esqueci o valor do capacitor.",
+            "Não é possível calcular a frequência de ressonância LC sem o valor da capacitância C (em F/µF/nF).",
+            {"subtasks": [], "missing_info": ["capacitance_f"]},
+        ),
+        (
+            "Apliquei 500 N em uma barra metálica. Qual é a tensão normal atuante?",
+            "Não é possível calcular a tensão normal (σ = F/A) apenas com a força de 500 N: falta a área da seção transversal A.",
+            {"subtasks": [], "missing_info": ["area_m2"]},
+        ),
+        (
+            "Um suporte impresso em PETG aguenta 120 N?",
+            "Faltam as dimensões geométricas do suporte (comprimento, largura, espessura), a orientação de impressão (eixo XY ou Z) e o fator de segurança mínimo para validar se suporta 120 N.",
+            {"subtasks": [], "missing_info": ["length_mm", "width_mm", "thickness_mm", "print_axis"]},
+        ),
     ]
-    for q, ans, r_obj in abst_pairs:
-        _accept(_make_record(system=_ASSISTANT_SYSTEM, user=q, assistant=ans, category="abstention_verified", verification_level="policy_verified"))
-        _accept(_make_record(system=ROUTER_SYSTEM_PROMPT, user=f"Q: {q}", assistant=json.dumps(r_obj, ensure_ascii=False), category="router_abstention", verification_level="schema_verified"))
+    abst_repeat = max(1, min(15, n_target // 120))
+    for _ in range(abst_repeat):
+        for q, ans, r_obj in abst_pairs:
+            _accept(_make_record(system=_ASSISTANT_SYSTEM, user=q, assistant=ans, category="abstention_verified", verification_level="policy_verified"))
+            _accept(_make_record(system=ROUTER_SYSTEM_PROMPT, user=f"Q: {q}", assistant=json.dumps(r_obj, ensure_ascii=False), category="router_abstention", verification_level="schema_verified"))
 
-    # 5) Provas formais Lean 4 verificadas no kernel real + Projeto Certificado (CAD + Física + Lean 4)
+    # 6) Provas formais Lean 4 (Engenharia + Lógica Formal + Matemática Pura) + Projetos Certificados
     if has_lean:
-        n_lean = min(12, max(4, n_target // 8))
+        # 6a) Teoremas fundamentais de Lógica Formal e Matemática Pura (ponte Filosofia <-> Matemática)
+        foundations_bank = [
+            (
+                "Prove formalmente em Lean 4 a regra lógica Modus Ponens (se P → Q e P, então Q).",
+                "theorem modus_ponens_nf {P Q : Prop} (hpq : P → Q) (hp : P) : Q :=\n  hpq hp\n",
+            ),
+            (
+                "Prove formalmente em Lean 4 o Modus Tollens (se P → Q e ¬Q, então ¬P).",
+                "theorem modus_tollens_nf {P Q : Prop} (hpq : P → Q) (hnq : ¬ Q) : ¬ P :=\n  fun hp => hnq (hpq hp)\n",
+            ),
+            (
+                "Prove formalmente em Lean 4 o silogismo hipotético (Barbara): se P → Q e Q → R, então P → R.",
+                "theorem barbara_syllogism_nf {P Q R : Prop} (hpq : P → Q) (hqr : Q → R) : P → R :=\n  fun hp => hqr (hpq hp)\n",
+            ),
+            (
+                "Prove formalmente em Lean 4 que a soma de dois números pares é sempre par.",
+                "theorem even_add_even_nf {m n : Nat} (hm : ∃ a, m = 2 * a) (hn : ∃ b, n = 2 * b) : ∃ c, m + n = 2 * c := by\n  rcases hm with ⟨a, rfl⟩\n  rcases hn with ⟨b, rfl⟩\n  exact ⟨a + b, by omega⟩\n",
+            ),
+            (
+                "Prove formalmente em Lean 4 que a divisibilidade em naturais é transitiva (a ∣ b ∧ b ∣ c → a ∣ c).",
+                "theorem dvd_trans_nf {a b c : Nat} (hab : a ∣ b) (hbc : b ∣ c) : a ∣ c := by\n  rcases hab with ⟨k1, hk1⟩\n  rcases hbc with ⟨k2, hk2⟩\n  refine ⟨k1 * k2, ?_⟩\n  rw [hk2, hk1, Nat.mul_assoc]\n",
+            ),
+        ]
+        for q_f, code_f in foundations_bank:
+            rep_f = verify_lean_code(code_f, strict_kernel=True)
+            if rep_f.passed:
+                ans_f = f"Prova formal verificada no kernel Lean 4 (sem `sorry`):\n```lean\n{code_f.rstrip()}\n```"
+                _accept(_make_record(system=_ASSISTANT_SYSTEM, user=q_f, assistant=ans_f, category="lean4_foundations", verification_level="formal_verified"))
+            else:
+                rejected += 1
+
+        # 6b) Invariantes paramétricos de engenharia verificados no kernel Lean 4
+        n_lean = min(24, max(6, n_target // 40))
         for _ in range(n_lean):
-            allow = rng.choice([215, 250, 276, 295, 450])
-            act = rng.choice([40, 60, 80, 100])
+            allow = rng.choice([215, 250, 276, 295, 450, 503])
+            act = rng.choice([35, 40, 60, 80, 100])
             fs_min = rng.choice([2, 3])
             if allow < fs_min * act:
                 continue
@@ -213,25 +314,32 @@ def generate_verified_rlvr_dataset(
             else:
                 rejected += 1
 
-        # Um exemplo completo de Projeto Certificado (Catálogo + Física + Lean 4 + CAD)
-        cert = certify_structural_plate({
-            "material": "petg",
-            "fastener": "M6",
-            "load_n": 80.0,
-            "length_mm": 70.0,
-            "width_mm": 40.0,
-            "min_safety_factor": 2.0,
-            "print_axis": "xy",
-        })
-        if cert["formal_proof"]["passed"]:
-            _accept(_make_record(
-                system=_ASSISTANT_SYSTEM,
-                user="Certifique uma placa engastada em PETG de 70x40 mm para carga de 80 N com parafuso M6 e FS mínimo 2.0.",
-                assistant=render_certificate_markdown(cert),
-                category="certified_design",
-                verification_level="formal_verified",
-                extra={"certificate_sha256": cert["certificate_sha256"]},
-            ))
+        # 6c) Projetos Certificados variados (Catálogo + Física Kt/Cisalhamento + Lean 4 + CAD)
+        cert_specs = [
+            ("petg", "M6", 80.0, 70.0, 40.0, 2.0, "xy"),
+            ("pla", "M4", 45.0, 55.0, 30.0, 2.0, "xy"),
+            ("pa_cf", "M8", 180.0, 90.0, 50.0, 2.5, "xy"),
+            ("al_6061_t6", "M8", 500.0, 100.0, 50.0, 2.0, "xy"),
+        ]
+        for mat_c, fas_c, load_c, len_c, wid_c, fs_c, axis_c in cert_specs:
+            cert = certify_structural_plate({
+                "material": mat_c,
+                "fastener": fas_c,
+                "load_n": load_c,
+                "length_mm": len_c,
+                "width_mm": wid_c,
+                "min_safety_factor": fs_c,
+                "print_axis": axis_c,
+            })
+            if cert["formal_proof"]["passed"]:
+                _accept(_make_record(
+                    system=_ASSISTANT_SYSTEM,
+                    user=f"Certifique uma placa engastada em {mat_c} de {len_c:g}x{wid_c:g} mm para carga de {load_c:g} N com parafuso {fas_c} e FS mínimo {fs_c:g}.",
+                    assistant=render_certificate_markdown(cert),
+                    category="certified_design",
+                    verification_level="formal_verified",
+                    extra={"certificate_sha256": cert["certificate_sha256"]},
+                ))
 
     # Intercala por categoria (round-robin) para garantir balanceamento em qualquer target_samples
     buckets: dict[str, list[dict[str, Any]]] = {}

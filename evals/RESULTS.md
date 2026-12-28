@@ -65,3 +65,23 @@ Delta real no conjunto **cego** (`human_ood_test.jsonl`, F3 v5.0 → v5.2):
 - Abstenção Correta: `30.0%` → **`50.0%`** (`+20.0 pp`)
 - Falsas Aprovações Adversariais: **`0 / 10`** (mantido)
 
+## Fase v5.3 — Cascata Híbrida ONNX INT8 CPU + GTX 1650 + Lean 4 Foundations + Peterson Kt + RLVR 3k (2026-12-28)
+
+Medição ao vivo no Dell G15 (Core i5 + ONNX INT8 `3,5 ms` + NVIDIA GeForce GTX 1650 4 GB VRAM com `qwen2.5:3b` acionado **somente** nos casos ambíguos via `--hybrid`; Lean 4 v4.37.1 ativo no kernel):
+
+| Conjunto | Itens | Routing Exato | Routing Parcial | Acerto Numérico | Abstenção Correta | Falsas Aprovações (Adv.) | p50 / p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `golden_set.json` | 92 | **100.0%** | 100.0% | **100.0%** | **100.0%** | **0** | 0.105 / 77.976 |
+| `human_ood_dev.jsonl` *(híbrido)* | 100 | **98.89%** | 98.89% | **98.53%** (67/68) | **90.0%** (10) | **0** / 10 | 3.199 / 844.584 |
+| `human_ood_test.jsonl` *(cego, híbrido)* | 100 | **91.11%** | **94.44%** | **94.12%** (64/68) | **80.0%** (10) | **0** / 10 | 3.438 / 1703.669 |
+
+Delta real acumulado no conjunto **cego** (`human_ood_test.jsonl`, F3 v5.0 → v5.3 Híbrido):
+- Routing Exato: `57.78%` → **`91.11%`** (`+33.33 pp`)
+- Routing Parcial: `60.00%` → **`94.44%`** (`+34.44 pp`)
+- Acerto Numérico: `48.53%` → **`94.12%`** (`+45.59 pp`, superando em +14,71 pp o LLM F2 puro `79.41%`)
+- Paráfrases cegas (`paraphrase`, 25 itens): `68.0%` → **`96.0%`** (`+28.0 pp`)
+- Abstenção Correta: `30.0%` → **`80.0%`** (`+50.0 pp`)
+- Falsas Aprovações Adversariais: **`0 / 10`** (mantido)
+- Latência p50: **`3.438 ms`** (~232× mais rápido que o roteador LLM F2 puro `797 ms`)
+- Suíte de testes + Lean 4.37.1 nativo: **111/111 testes verdes** (0 erros, 0 `sorry`), incluindo `NovaForge.Foundations` (Lógica Formal, Teoria dos Números e Indução de Gauss) e dataset RLVR verificado de **3.000 amostras** (`novaforge_rlvr_v53_3000.jsonl`).
+

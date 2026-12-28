@@ -15,13 +15,24 @@ import time
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .domain_router import classify_domain, normalize
+from .gbnf import attach_gbnf_grammar
 from .intelligence import get_intelligence_core
 from .knowledge import KnowledgeBase
 from .llm_client import LocalEngineClient
 from .math_sandbox import dispatch_math_operation, safe_eval_expr
 from .normalizer import NormalizedQuery, normalize_query_lexically
+from .onnx_router import OptionalOnnxRouter
 from .provenance import ProvenanceLedger
 from .units import DimensionalError, check_formula_dimensions, convert_value, dispatch_unit_operation, format_dim, parse_unit
+
+_ONNX_ROUTER_SINGLETON: Optional[OptionalOnnxRouter] = None
+
+
+def _get_onnx_router() -> OptionalOnnxRouter:
+    global _ONNX_ROUTER_SINGLETON
+    if _ONNX_ROUTER_SINGLETON is None:
+        _ONNX_ROUTER_SINGLETON = OptionalOnnxRouter()
+    return _ONNX_ROUTER_SINGLETON
 
 ALLOWED_TOOLS: Tuple[str, ...] = (
     "units_convert",
@@ -601,8 +612,14 @@ async def route_query_async(
     *,
     kb: Optional[KnowledgeBase] = None,
     ledger: Optional[ProvenanceLedger] = None,
+    prefer_deterministic_first: bool = False,
 ) -> RouteOutcome:
-    """Cascata completa F2: [1] Normalizador -> [2] Fast-path -> [3] Roteador LLM com JSON Schema + 1 retry."""
+    """Cascata completa:
+    [1] Normalizador léxico (<3 ms)
+    [2] Fast-path determinístico + Pré-filtro conceitual ONNX INT8 (CPU, 0 MB VRAM)
+    [2.5] (Opcional em modo híbrido) Planejador determinístico de alta precisão (~2 ms)
+    [3] Roteador LLM com JSON Schema / GBNF (apenas nos casos ambíguos/inéditos) + 1 retry.
+    """
     t0 = time.perf_counter()
     nq = normalize_query_lexically(raw_query)
 
@@ -615,35 +632,50 @@ async def route_query_async(
                     ledger.record_tool_result("units" if st.tool.startswith("units") else "math", st.result)
         return fp
 
-    # Pré-filtro barato (IntentClassifier): consultivo! Se não houver cliente LLM, usa fallback determinístico;
-    # quando há cliente LLM, o Roteador LLM tem sempre a palavra final (exceto perguntas conceituais curtas óbvias sem dígitos nem unidades).
+    # Pré-filtro barato (IntentClassifier + micro-roteador ONNX INT8 na CPU quando disponível):
+    # consultivo! Quando há cliente LLM, o Roteador LLM tem a palavra final exceto em perguntas
+    # conceituais/filosóficas puras sem dígitos nem unidades.
     prefilter = get_intelligence_core().predict(nq.normalized)
     has_any_digit = bool(re.search(r"\d", nq.normalized))
     low_n = nq.normalized.lower()
+    has_tool_cue = any(k in low_n for k in (
+        "python", "funcao", "function", "valueerror", "biblioteca", "fontes locais", "pesquise",
+        "mesma dimensao", "mesma grandeza", "compativel", "dimensional", "dimensionally", "equivalent",
+        "somar", "igualar", "sem saber", "desconhecida", "esqueci", "sem a funcao", "matriz",
+        "furo", "rosca", "rolamento", "aco ", "petg", "pla ", "lean", "prove ", "teorema",
+    ))
     obvious_pure_concept = (
         not has_any_digit
-        and not any(k in low_n for k in (
-            "python", "funcao", "function", "valueerror", "biblioteca", "fontes locais", "pesquise",
-            "mesma dimensao", "mesma grandeza", "compativel", "dimensional", "dimensionally", "equivalent",
-            "somar", "igualar", "sem saber", "desconhecida", "esqueci", "sem a funcao", "matriz",
-        ))
+        and not has_tool_cue
         and getattr(prefilter, "intent", "") == "no_tool_conceptual"
         and prefilter.intent_confidence >= 0.85
     )
+    source_tag = "prefilter_no_tool"
+    if not obvious_pure_concept and not has_any_digit and not has_tool_cue and not prefilter.needs_more_info:
+        onnx_score = _get_onnx_router().score_needs_tools(nq.normalized)
+        if (
+            onnx_score is not None
+            and onnx_score.get("available")
+            and float(onnx_score.get("needs_tools_prob", 1.0)) <= 0.04
+            and getattr(prefilter, "intent", "") == "no_tool_conceptual"
+            and prefilter.intent_confidence >= 0.55
+        ):
+            obvious_pure_concept = True
+            source_tag = "onnx_prefilter_no_tool"
+
     if obvious_pure_concept:
         return RouteOutcome(
             normalized_query=nq.normalized,
-            source="prefilter_no_tool",
+            source=source_tag,
             subtasks=[RoutedSubtask(tool="none", args={"question": raw_query[:80]})],
             latency_ms=round((time.perf_counter() - t0) * 1000.0, 3),
         )
 
-    if client is None:
-        # Modo offline sem processo LLM ativo: delega ao planejador determinístico legado
+    def _build_deterministic_subtasks() -> List[RoutedSubtask]:
         from .planner import plan_and_precompute
 
         pl = plan_and_precompute(nq.normalized, ledger=ledger)
-        sts: List[RoutedSubtask] = []
+        sts_out: List[RoutedSubtask] = []
         for rec in pl.precomputed_records:
             res_r = rec.get("result") or {}
             op_r = str(res_r.get("operation") or "")
@@ -663,11 +695,16 @@ async def route_query_async(
                 t_map = "units_check"
             else:
                 t_map = "calc"
-            sts.append(RoutedSubtask(tool=t_map, args=rec.get("args", {}), result=res_r))
+            sts_out.append(RoutedSubtask(tool=t_map, args=rec.get("args", {}), result=res_r))
         if pl.has_code_subtask:
-            sts.append(RoutedSubtask(tool="code_test", args={"task": "python"}))
+            sts_out.append(RoutedSubtask(tool="code_test", args={"task": "python"}))
         if pl.has_research_subtask:
-            sts.append(RoutedSubtask(tool="kb_search", args={"query": nq.normalized[:80]}))
+            sts_out.append(RoutedSubtask(tool="kb_search", args={"query": nq.normalized[:80]}))
+        return sts_out
+
+    if client is None:
+        # Modo offline sem processo LLM ativo: delega ao planejador determinístico
+        sts = _build_deterministic_subtasks()
         return RouteOutcome(
             normalized_query=nq.normalized,
             source="deterministic_fallback",
@@ -676,19 +713,47 @@ async def route_query_async(
             latency_ms=round((time.perf_counter() - t0) * 1000.0, 3),
         )
 
-    # [3] Roteador LLM com JSON Schema estrito, temperatura 0, max_tokens ~180
+    if prefer_deterministic_first:
+        # Modo híbrido inteligente: resolve ~82% dos casos em ~2 ms (0 MB VRAM) e escala à GPU
+        # somente quando o planejador determinístico não consegue extrair nenhuma subtarefa válida.
+        sts_h = _build_deterministic_subtasks()
+        if sts_h:
+            return RouteOutcome(
+                normalized_query=nq.normalized,
+                source="deterministic_hybrid",
+                subtasks=sts_h,
+                missing_info=[],
+                latency_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+            )
+
+    # [3] Roteador LLM com JSON Schema estrito (+ GBNF no llama-server), temperatura 0, max_tokens ~180
+    import os
     msgs: List[Dict[str, str]] = [
         {"role": "system", "content": ROUTER_SYSTEM_PROMPT},
         {"role": "user", "content": f"Q: {nq.normalized}"},
     ]
     opts: Dict[str, Any] = {"temperature": 0.0, "num_predict": 180, "think": False}
+    if os.environ.get("NOVA_USE_GBNF", "0").strip() == "1" or getattr(client, "backend", "") == "llama_server":
+        opts = attach_gbnf_grammar(opts, "router")
 
     all_errors: List[str] = []
     for attempt in range(2):
         raw_out = ""
-        async for ev in client.chat_stream(model, msgs, options=opts, fmt=ROUTER_JSON_SCHEMA):
-            if ev["type"] == "done":
-                raw_out = ev["result"].content
+        try:
+            async for ev in client.chat_stream(model, msgs, options=opts, fmt=ROUTER_JSON_SCHEMA):
+                if ev["type"] == "done":
+                    raw_out = ev["result"].content
+        except Exception as exc:
+            all_errors.append(f"llm_transport_error: {exc}")
+            sts_fb = _build_deterministic_subtasks()
+            return RouteOutcome(
+                normalized_query=nq.normalized,
+                source="deterministic_error_fallback",
+                subtasks=sts_fb,
+                missing_info=["missing_measurements"] if prefilter.needs_more_info and not sts_fb else [],
+                latency_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+                validation_errors=all_errors,
+            )
         parsed = _parse_json_obj(raw_out)
         if parsed is None:
             err_msg = "JSON malformado."

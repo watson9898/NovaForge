@@ -7,7 +7,7 @@
   <img alt="OOD cego 83,8% acerto numérico" src="https://img.shields.io/badge/OOD_cego-83.8%25_numérico-16836d">
   <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/licença-MIT-16836d"></a>
 </p>
-<p align="center"><a href="https://github.com/watson9898/NovaForge/releases/download/v5.2.0/NovaForge-5.2.0.zip"><strong>Baixar para Windows</strong></a> · <a href="#instalação">Instalação</a> · <a href="#verificação-formal-com-lean-4">Lean 4</a> · <a href="#novaforge-e-ollama">Comparação com Ollama</a> · <a href="#criador">Criador</a></p>
+<p align="center"><a href="https://github.com/watson9898/NovaForge/releases/download/v5.3.0/NovaForge-5.3.0.zip"><strong>Baixar para Windows</strong></a> · <a href="#instalação">Instalação</a> · <a href="#verificação-formal-com-lean-4">Lean 4</a> · <a href="#novaforge-e-ollama">Comparação com Ollama</a> · <a href="#criador">Criador</a></p>
 
 Um motor gira a **1.770 rpm**. Qual é a frequência de rotação? O NovaForge converte a medida para **29,5 Hz**, mostra a unidade e registra a operação. Se a próxima tarefa for desenhar um flange, você pode definir as medidas em JSON, gerar o STL e conferir a malha no mesmo terminal.
 

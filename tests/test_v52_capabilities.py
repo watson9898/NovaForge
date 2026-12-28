@@ -167,6 +167,58 @@ class TestV52Capabilities(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(json.loads(buf.getvalue())["young_gpa"], 68.9)
 
+    def test_v53_peterson_kt_shear_and_hybrid_cascade(self) -> None:
+        import asyncio
+        from nova_forge.router import route_query_async
+
+        cert = certify_structural_plate({
+            "material": "petg",
+            "fastener": "M6",
+            "load_n": 80.0,
+            "length_mm": 70.0,
+            "width_mm": 40.0,
+            "min_safety_factor": 2.0,
+        })
+        phy = cert["physics"]
+        self.assertGreater(phy["stress_concentration_kt"], 2.0)
+        self.assertGreater(phy["peak_hole_stress_mpa"], phy["max_bending_stress_mpa"])
+        self.assertGreater(phy["shear_safety_factor"], 1.0)
+        self.assertIn("Kt =", render_certificate_markdown(cert))
+
+        class _BoomClient:
+            async def chat_stream(self, *a, **kw):
+                raise RuntimeError("offline")
+                yield  # pragma: no cover
+
+        out = asyncio.run(
+            route_query_async(
+                "220 V em um resistor de 10 ohm, qual a potencia?",
+                client=_BoomClient(),
+                prefer_deterministic_first=True,
+            )
+        )
+        self.assertEqual(out.source, "deterministic_hybrid")
+        self.assertAlmostEqual(out.subtasks[0].result["value"], 4840.0, places=3)
+
+        out_err = asyncio.run(
+            route_query_async(
+                "Tenho uma carga desconhecida ligada em 220 V, qual a corrente?",
+                client=_BoomClient(),
+                prefer_deterministic_first=True,
+            )
+        )
+        self.assertEqual(out_err.source, "deterministic_error_fallback")
+
+    def test_v53_foundations_lean_compiles_cleanly(self) -> None:
+        from nova_forge.lean_verifier import find_lean_binary, verify_lean_code
+
+        if find_lean_binary() is None:
+            self.skipTest("Compilador Lean 4 não instalado no ambiente")
+        foundations = Path(__file__).resolve().parents[1] / "lean" / "NovaForge" / "Foundations.lean"
+        self.assertTrue(foundations.is_file())
+        rep = verify_lean_code(foundations.read_text(encoding="utf-8"), strict_kernel=True)
+        self.assertTrue(rep.passed, rep.feedback)
+
 
 if __name__ == "__main__":
     unittest.main()
