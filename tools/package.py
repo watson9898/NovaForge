@@ -10,7 +10,7 @@ from typing import List
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "5.2.0"
+VERSION = "5.3.0"
 
 FILES = """
 LICENSE assets/terminal.png assets/unidades.png assets/malha.png
