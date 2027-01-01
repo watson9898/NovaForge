@@ -1,5 +1,5 @@
 <p align="center"><img src="assets/novaforge_icon.svg" width="96" alt="NovaForge"></p>
-<h1 align="center">NovaForge 5.2</h1>
+<h1 align="center">NovaForge 5.3.0</h1>
 <p align="center"><strong>Engenharia, cálculos verificáveis, verificação formal Lean 4, projetos certificados e modelagem 3D no seu computador</strong></p>
 <p align="center">
   <a href="https://github.com/watson9898/NovaForge/releases/latest"><img alt="Versão estável" src="https://img.shields.io/github/v/release/watson9898/NovaForge?color=16836d"></a>
